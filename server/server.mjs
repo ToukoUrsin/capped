@@ -197,6 +197,10 @@ const server = http.createServer(async (req, res) => {
       const v = path.join(ROOT, "video", "capped.mp4");
       if (fs.existsSync(v)) return serveVideo(req, res, v);
     }
+    if (url.pathname === "/tech-video" || url.pathname === "/tech-video.mp4") {
+      const v = path.join(ROOT, "video", "capped-tech.mp4");
+      if (fs.existsSync(v)) return serveVideo(req, res, v);
+    }
     let p = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
     if (!p.startsWith(DIST)) return send(res, 403, "forbidden", "text/plain");
     let status = 200;

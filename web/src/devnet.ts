@@ -57,6 +57,14 @@ export async function buy(pda: string, side: "yes" | "no", usdc: number) {
   return { signature: sig, tokens: q.out / 1e6, avgPrice: raw / q.out };
 }
 
+/** Exact pre-trade quote from the pool's on-chain state (no transaction). */
+export async function quote(pda: string, side: "yes" | "no", usdc: number) {
+  const { account } = await market(pda);
+  const raw = Math.round(usdc * 1e6);
+  const q = quoteSwap(account, side === "yes" ? "usdcToYes" : "usdcToNo", raw);
+  return { usdc, tokens: q.out / 1e6, avgPrice: raw / q.out };
+}
+
 export async function position(pda: string) {
   const w = await wallet();
   const owner = new PublicKey(w.address), mk = new PublicKey(pda);

@@ -248,7 +248,7 @@ function bindTrade(c: Card | null) {
 // ------------------------------------------------------------------ Solana sheet
 type Step = { text: string; sig?: string; acc?: string };
 const dev = { busy: "" as string, err: "" as string, ticker: "" as string, pda: "" as string, seed: 0, price: null as number | null, resolved: false, winner: null as string | null, endTs: 0,
-  wallet: "" as string, usdc: null as number | null, pos: { yes: 0, no: 0 }, log: [] as Step[] };
+  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[] };
 
 let sheetAt = 0;
 function openSheet() { sheetAt = Date.now(); st.sheet = true; history.pushState({}, "", "/#solana"); renderTrade(); prepare(); }
@@ -288,6 +288,8 @@ async function refresh() {
     const x = await devnetMod();
     const [mk, pos, bal] = await Promise.all([x.market(dev.pda), x.position(dev.pda), x.balances()]);
     dev.price = mk.state.price; dev.resolved = mk.state.resolved; dev.winner = mk.state.winner; dev.pos = pos; dev.usdc = bal.usdc; dev.wallet = (await x.wallet()).address;
+    const k = st.card ? contractFor(st.card, st.side) : null;
+    dev.quote = k && !dev.resolved ? { ...(await x.quote(dev.pda, k.buy, dev.size)), side: k.buy } : null;
   } catch (e) { dev.err = (await devnetMod()).friendlyError(e); }
   if (st.sheet) renderTrade();
 }
@@ -299,11 +301,12 @@ async function buy(side: "yes" | "no") {
     const x = await devnetMod();
     const t0 = performance.now();
     const before = dev.pos[side];
-    const r = await x.buy(dev.pda, side, 5);
+    const size = dev.size;
+    const r = await x.buy(dev.pda, side, size);
     const secs = (performance.now() - t0) / 1000;
     dev.busy = ""; await refresh();
     const got = dev.pos[side] - before > 0 ? dev.pos[side] - before : r.tokens;
-    dev.log.push({ text: "Bought " + got.toFixed(2) + " " + side.toUpperCase() + " for 5 mUSDC (average " + Math.round((5 / got) * 100) + "¢), confirmed in " + secs.toFixed(1) + " s.", sig: r.signature });
+    dev.log.push({ text: "Bought " + got.toFixed(2) + " " + side.toUpperCase() + " for " + size + " mUSDC (average " + Math.round((size / got) * 100) + "¢), confirmed in " + secs.toFixed(1) + " s.", sig: r.signature });
   } catch (e) { dev.busy = ""; dev.err = (await devnetMod()).friendlyError(e); }
   renderTrade();
 }
@@ -326,7 +329,9 @@ function sheetHtml(c: Card) {
   const held = dev.pos.yes || dev.pos.no ? '<p class="held">You hold ' + [dev.pos.yes ? dev.pos.yes.toFixed(2) + " YES" : "", dev.pos.no ? dev.pos.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ") + ".</p>" : "";
   const yesNow = dev.price != null ? (k.buy === "yes" ? dev.price : 1 - dev.price) : null;
   const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + " (Kalshi " + cents(k.price) + "). " : "") + "</p>" +
-    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · 5 mUSDC</button>" + '<p class="fine">Test size: 5 mUSDC into a 50 mUSDC pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
+    '<div class="sizes" role="group" aria-label="Test size">' + [2, 5, 10].map((n) => '<button class="chip' + (dev.size === n ? " on" : "") + '" data-size="' + n + '" aria-pressed="' + (dev.size === n) + '">' + n + " mUSDC</button>").join("") + "</div>" +
+    (dev.quote && dev.quote.usdc === dev.size && dev.quote.side === k.buy ? '<p class="fine">Quote from the pool: about ' + dev.quote.tokens.toFixed(2) + " " + k.buy.toUpperCase() + " at an average " + cents(dev.quote.avgPrice) + (yesNow != null ? " (pool " + cents(yesNow) + "; the gap is price impact). Slippage limit 1.5%." : ".") + "</p>" : "") +
+    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · " + dev.size + " mUSDC</button>" + '<p class="fine">Test sizes into a 50 mUSDC pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
   const s4 = dev.resolved ? "<p>Resolved <b>" + esc(String(dev.winner).toUpperCase()) + "</b>, the same as Kalshi's official result.</p>" + ((k.buy === "yes" ? dev.pos.yes : dev.pos.no) && dev.winner === k.buy ? '<button class="primary" data-claim' + (dev.busy ? " disabled" : "") + ">Claim winnings</button>" : "")
     : "<p>At 5 pm ET Kalshi settles. Our keeper writes the same result on-chain; winners claim 1 mUSDC per token. " + '<a href="/markets" data-nav>Past markets</a></p>';
   const log = dev.log.map((l) => "<li>" + esc(l.text) + (l.sig ? " " + ext(solscan("tx", l.sig), "tx") : "") + "</li>").join("");
@@ -341,6 +346,7 @@ function bindSheet(_c: Card) {
   root.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => (b.onclick = () => { if (b.classList.contains("scrim") && Date.now() - sheetAt < 700) return; closeSheet(); }));
   root.querySelector<HTMLButtonElement>("[data-buy]")?.addEventListener("click", (e) => buy((e.currentTarget as HTMLElement).dataset.buy as "yes" | "no"));
   root.querySelector<HTMLButtonElement>("[data-claim]")?.addEventListener("click", claim);
+  root.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) => (b.onclick = () => { dev.size = Number(b.dataset.size); dev.quote = null; renderTrade(); refresh(); }));
   root.querySelector<HTMLButtonElement>("[data-again]")?.addEventListener("click", () => { dev.err = ""; dev.pda ? refresh() : prepare(); });
 }
 
