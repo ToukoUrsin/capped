@@ -61,7 +61,7 @@ async function load() {
     if (!r.ok) throw new Error(j.error || "price feed did not answer");
     if (want !== st.asset) return;
     st.card = j; st.err = null;
-  } catch (e) { st.err = (e as Error).message; }
+  } catch (e) { st.err = /^(asset|that)/.test((e as Error).message) ? (e as Error).message : "the price feeds did not answer"; }
   if (route() === "/") renderTrade();
 }
 
@@ -75,7 +75,7 @@ function shell(inner: string) {
 
 function render() {
   const r = route();
-  document.title = r === "/proof" ? "Proof · Capped" : r === "/markets" ? "On Solana · Capped" : "Capped: your liquidation odds before 5 pm ET, and a version that can't be liquidated";
+  document.title = r === "/proof" ? "Proof · Capped" : r === "/markets" ? "On Solana · Capped" : "Capped: your liquidation odds before 5 pm ET, and a version that can't be liquidated";
   if (r === "/proof") { root.innerHTML = shell(proofHtml()); return; }
   if (r === "/markets") { root.innerHTML = shell('<section class="wrap"><h1>On Solana</h1><p class="muted">Reading devnet…</p></section>'); renderMarkets(); return; }
   renderTrade();
@@ -107,9 +107,9 @@ function chart(c: Card, liq: number, strike: number | null) {
   const line = pts.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ");
   const last = pts[pts.length - 1];
   const hrs = (t1 - t0) / 3600;
-  const ticks = (narrow ? [0, 8, 16] : [0, 6, 12, 18]).map((h) => t0 + h * 3600).filter((t) => t < tNow - 3600).map((t) => '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle">' + new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" }) + "</text>").join("");
+  const ticks = (narrow ? [0, 8, 16] : [0, 6, 12, 18]).map((h) => t0 + h * 3600).filter((t) => t < tNow - 3600).map((t) => '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="' + (X(t) < 30 ? "start" : "middle") + '">' + new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" }) + "</text>").join("");
   const fut = '<rect x="' + X(tNow) + '" y="' + T + '" width="' + (X(t1) - X(tNow)) + '" height="' + (H - T - B) + '" class="fut"/>';
-  const end = c.ladder.event ? '<line x1="' + X(tEnd) + '" x2="' + X(tEnd) + '" y1="' + T + '" y2="' + (H - B) + '" class="five"/><text x="' + X(tEnd) + '" y="' + (H - 8) + '" text-anchor="middle" class="fivel">5 pm ET</text>' : "";
+  const end = c.ladder.event ? '<line x1="' + X(tEnd) + '" x2="' + X(tEnd) + '" y1="' + T + '" y2="' + (H - B) + '" class="five"/><text x="' + X(tEnd) + '" y="' + (H - 8) + '" text-anchor="middle" class="fivel">5 pm ET</text>' : "";
   const lab = (y: number, txt: string, cls: string) => '<text x="' + (W - R + 6) + '" y="' + (y + 4) + '" class="' + cls + '">' + txt + "</text>";
   const liqLine = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(liq) + '" y2="' + Y(liq) + '" class="liq"/>' + lab(Y(liq), strikeTxt(liq), "liql");
   const kLine = strike ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(strike) + '" y2="' + Y(strike) + '" class="cap"/>' + lab(Y(strike), strikeTxt(strike), "capl") : "";
@@ -125,11 +125,11 @@ function renderTrade() {
   const seg = (name: string, opts: (string | number)[], cur: string | number, lab = (o: any) => String(o)) =>
     '<span class="seg" role="radiogroup" aria-label="' + name + '">' + opts.map((o) => '<button role="radio" aria-checked="' + (o === cur) + '" data-' + name + '="' + o + '">' + lab(o) + "</button>").join("") + "</span>";
   const ask = '<div class="ask"><p class="sentence">' + seg("side", ["long", "short"], st.side, (o) => (o === "long" ? "Long" : "Short")) + seg("asset", [...ASSETS], st.asset) + '<span class="w">at</span>' + seg("lev", LEVS, st.lev, (o) => o + "×") +
-    '<span class="w">with</span><label class="stake"><span>$</span><input inputmode="numeric" aria-label="Margin in dollars" value="' + st.stake + '" data-stake maxlength="7"></label><span class="w">until 5 pm ET</span></p></div>';
+    '<span class="nb"><span class="w">with</span><label class="stake"><span>$</span><input inputmode="numeric" aria-label="Margin in dollars" value="' + st.stake + '" data-stake maxlength="7"></label><span class="w">until 5 pm ET</span></span></p></div>';
   let body = "";
-  if (st.err && !c) body = '<div class="note bad">Could not load live prices (' + esc(st.err) + '). <button class="link" data-retry>Try again</button></div>';
+  if (st.err && !c) body = '<div class="note bad">Live prices did not load: ' + esc(st.err) + '. <button class="link" data-retry>Try again</button></div>';
   else if (!c) body = '<div class="skel chart-skel"></div><div class="tickets"><div class="skel"></div><div class="skel"></div></div>';
-  else if (!c.ladder.event || c.rv == null) body = '<div class="note">' + (c.rv == null ? "Not enough recent prices to measure how much " + esc(c.asset) + " moves." : "Kalshi has no open 5 pm ET contract for " + esc(c.asset) + " right now (it lists the next one shortly after 5 pm ET).") + "</div>";
+  else if (!c.ladder.event || c.rv == null) body = '<div class="note">' + (c.rv == null ? "Not enough recent prices to measure how much " + esc(c.asset) + " moves." : "Kalshi has no open 5 pm ET contract for " + esc(c.asset) + " right now (it lists the next one shortly after 5 pm ET).") + "</div>";
   else body = tradeBody(c);
   root.innerHTML = shell('<section class="wrap">' + ask + body + "</section>" + (st.sheet && c ? sheetHtml(c) : ""));
   bindTrade(c);
@@ -144,16 +144,16 @@ function tradeBody(c: Card) {
   const stake = st.stake;
   const cal = st.numbers?.liquidation_odds?.calibration;
   const calLine = cal ? "Checked on " + cal.windows.toLocaleString("en-US") + " real 2026 windows: it expected " + Math.round(cal.said_total) + " liquidations, " + cal.happened_total + " happened." : "";
-  const perp = '<article class="ticket perp"><h2>Perp, ' + st.lev + "× " + st.side + '</h2><p class="big risk">' + pctTxt(p) + '</p><p class="cap1">chance you are liquidated before 5 pm ET</p>' +
+  const perp = '<article class="ticket perp"><h2>Perp, ' + st.lev + "× " + st.side + '</h2><p class="big risk">' + pctTxt(p) + '</p><p class="cap1">chance you are liquidated before 5 pm ET</p>' +
     '<dl><div><dt>Liquidated at</dt><dd>' + strikeTxt(liq) + ' <small>' + (move > 0 ? "+" : "−") + Math.abs(move).toFixed(1) + "% from now</small></dd></div><div><dt>If that happens</dt><dd>you lose the $" + stake.toLocaleString("en-US") + " margin, even if " + esc(c.asset) + " comes back by 5 pm</dd></div></dl>" +
     '<p class="fine">From how much ' + esc(c.asset) + " moved in the last 24 h. " + esc(calLine) + ' <a href="/proof" data-nav>Proof</a></p></article>';
   let capped = "";
-  if (!k) capped = '<article class="ticket capped"><h2>Capped</h2><p class="note">No Kalshi strike near the price has a two-sided quote right now.</p></article>';
+  if (!k) capped = '<article class="ticket capped"><h2>Capped</h2><p class="note">' + ((c.ladder as any).unavailable ? "Kalshi's prices did not load just now. They refresh every 30 seconds; try again shortly." : "No Kalshi strike near the price has a two-sided quote right now.") + "</p></article>";
   else {
     const n = stake / k.price, word = k.buy === "yes" ? "at or above" : "below";
-    capped = '<article class="ticket capped"><h2>Capped, same direction</h2><p class="big safe">$' + stake.toLocaleString("en-US") + '</p><p class="cap1">the most you can lose. No liquidation: only the 5 pm price counts.</p>' +
-      '<dl><div><dt>Pays</dt><dd>' + usd0(n) + " if " + esc(c.asset) + " is " + word + ' <span class="strike"><button class="step" data-shift="-1" aria-label="Lower strike"' + (k.idx === 0 ? " disabled" : "") + ">" + ICON.l + "</button>" + strikeTxt(k.m.strike) + '<button class="step" data-shift="1" aria-label="Higher strike"' + (k.idx === k.n - 1 ? " disabled" : "") + ">" + ICON.r + "</button></span> at 5 pm ET</dd></div>" +
-      "<div><dt>Price</dt><dd>" + cents(k.price) + " per $1 payout on Kalshi " + ext(c.ladder.event!.url, esc(k.m.ticker)) + "</dd></div></dl>" +
+    capped = '<article class="ticket capped"><h2>Capped, same direction</h2><p class="big safe">$' + stake.toLocaleString("en-US") + '</p><p class="cap1">the most you can lose. No liquidation: only the 5 pm price counts.</p>' +
+      '<dl><div><dt>Pays</dt><dd>' + usd0(n) + " if " + esc(c.asset) + " is " + word + ' <span class="strike"><button class="step" data-shift="-1" aria-label="Lower strike"' + (k.idx === 0 ? " disabled" : "") + ">" + ICON.l + "</button>" + strikeTxt(k.m.strike) + '<button class="step" data-shift="1" aria-label="Higher strike"' + (k.idx === k.n - 1 ? " disabled" : "") + ">" + ICON.r + "</button></span> at 5 pm ET</dd></div>" +
+      "<div><dt>Price</dt><dd>" + cents(k.price) + " per $1 payout on Kalshi " + ext(c.ladder.event!.url, '<span class="tk">' + esc(k.m.ticker) + "</span>") + "</dd></div></dl>" +
       '<button class="primary" data-solana>Try it on Solana devnet</button><p class="fine">Opens this exact Kalshi contract as a pm-AMM market on Solana devnet, with a test wallet. Resolves to Kalshi\'s official result.</p></article>';
   }
   // outcome table
@@ -170,9 +170,9 @@ function tradeBody(c: Card) {
       const cell = (v: number, extra = "") => '<td class="' + (v > 0 ? "up" : v < 0 ? "dn" : "") + '">' + (v > 0 ? "+" : "") + usd0(v) + extra + "</td>";
       return "<tr><th>" + (r === 0 ? "unchanged" : (r > 0 ? "+" : "−") + Math.abs(r * 100) + "%") + ' <small>' + strikeTxt(S5) + "</small></th>" + cell(perpPnl, ruined ? " <small>liquidated</small>" : "") + cell(capPnl) + "</tr>";
     }).join("");
-    table = '<div class="outcomes"><table><caption>If ' + esc(c.asset) + " at 5 pm ET is…</caption><thead><tr><th></th><th>Perp</th><th>Capped</th></tr></thead><tbody>" + rows + '</tbody></table><p class="fine">Perp column assumes it was not liquidated on the way (the left card gives that chance), 0.5% maintenance margin, no fees or funding. Capped column is before Kalshi or pm-AMM fees.</p></div>';
+    table = '<div class="outcomes"><table><caption>If ' + esc(c.asset) + " at 5 pm ET is…</caption><thead><tr><th></th><th>Perp</th><th>Capped</th></tr></thead><tbody>" + rows + '</tbody></table><p class="fine">Perp column assumes it was not liquidated on the way (the left card gives that chance), 0.5% maintenance margin, no fees or funding. Capped column is before Kalshi or pm-AMM fees.</p></div>';
   }
-  const meta = '<p class="meta"><b>' + esc(c.asset) + " " + strikeTxt(c.spot) + "</b> now · 5 pm ET in " + countdown(h) + ' · updated ' + new Date(c.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "</p>";
+  const meta = '<p class="meta"><b>' + esc(c.asset) + " " + strikeTxt(c.spot) + "</b> now · 5 pm ET in " + countdown(h) + '<span class="hide-sm"> · updated ' + new Date(c.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "</span></p>";
   return meta + chart(c, liq, k ? k.m.strike : null) + '<div class="tickets">' + perp + capped + "</div>" + table;
 }
 
@@ -261,7 +261,7 @@ async function claim() {
 function sheetHtml(c: Card) {
   const k = contractFor(c, st.side);
   if (!k) return "";
-  const q = esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
+  const q = esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
   const step = (n: number, done: boolean, title: string, body: string) => '<li class="' + (done ? "done" : "") + '"><span class="dot">' + (done ? ICON.ok : n) + "</span><div><b>" + title + "</b>" + body + "</div></li>";
   const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.ticker) + "</span>, opened at " + Math.round(dev.seed / 100) + "¢. " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's price.</p>";
   const s2 = dev.wallet ? '<p>A test wallet in this browser ' + ext(solscan("account", dev.wallet), '<span class="mono">' + dev.wallet.slice(0, 4) + "…" + dev.wallet.slice(-4) + "</span>") + (dev.usdc != null ? " holds " + dev.usdc.toFixed(2) + " mUSDC (test money)." : "") + "</p>" : "<p>No extension, no seed phrase: a devnet wallet is made here and funded with test mUSDC.</p>";
@@ -270,11 +270,11 @@ function sheetHtml(c: Card) {
   const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + " (Kalshi " + cents(k.price) + "). " : "") + "</p>" +
     '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · 5 mUSDC</button>" + held;
   const s4 = dev.resolved ? "<p>Resolved <b>" + esc(String(dev.winner).toUpperCase()) + "</b>, the same as Kalshi's official result.</p>" + ((k.buy === "yes" ? dev.pos.yes : dev.pos.no) && dev.winner === k.buy ? '<button class="primary" data-claim' + (dev.busy ? " disabled" : "") + ">Claim winnings</button>" : "")
-    : "<p>At 5 pm ET Kalshi settles. Our keeper writes the same result on-chain; winners claim 1 mUSDC per token. " + '<a href="/markets" data-nav>Past markets</a></p>';
+    : "<p>At 5 pm ET Kalshi settles. Our keeper writes the same result on-chain; winners claim 1 mUSDC per token. " + '<a href="/markets" data-nav>Past markets</a></p>';
   const log = dev.log.map((l) => "<li>" + esc(l.text) + (l.sig ? " " + ext(solscan("tx", l.sig), "tx") : "") + "</li>").join("");
   return '<div class="scrim" data-close></div><aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><button class="x" data-close aria-label="Close">' + ICON.x + "</button>" +
     '<h2 id="sh-t">' + q + '</h2><p class="muted small">Same question as Kalshi, as an on-chain market on Solana devnet. Test money only.</p><ol class="steps">' +
-    step(1, !!dev.pda, "Market on Solana", s1) + step(2, !!dev.wallet, "Your test wallet", s2) + step(3, !!(dev.pos.yes || dev.pos.no), "Buy", s3) + step(4, dev.resolved, "5 pm ET: resolve and claim", s4) + "</ol>" +
+    step(1, !!dev.pda, "Market on Solana", s1) + step(2, !!dev.wallet, "Your test wallet", s2) + step(3, !!(dev.pos.yes || dev.pos.no), "Buy", s3) + step(4, dev.resolved, "5 pm ET: resolve and claim", s4) + "</ol>" +
     (dev.busy ? '<p class="busy" role="status"><span class="spin"></span>' + esc(dev.busy) + "</p>" : "") + (dev.err ? '<div class="note bad" role="alert">' + esc(dev.err) + ' <button class="link" data-again>Try again</button></div>' : "") +
     (log ? '<ul class="log">' + log + "</ul>" : "") + "</aside>";
 }
@@ -300,39 +300,47 @@ async function renderMarkets() {
     const kal = k ? (k.result ? "Kalshi " + esc(k.result.toUpperCase()) + (k.settle ? " at " + strikeTxt(k.settle) : "") : "Kalshi pending") : "";
     return "<tr><td><span class=\"q\">" + esc(m.question) + '</span><span class="mono small">' + ext("https://kalshi.com/markets/" + String(m.ticker).split("-")[0].toLowerCase(), esc(m.ticker)) + "</span></td><td>" + Math.round(m.initialPriceBps / 100) + "¢</td><td>" + status + '<span class="small muted">' + kal + "</span></td><td>" + ext(solscan("account", m.pda), "market") + "</td></tr>";
   };
-  root.innerHTML = shell('<section class="wrap"><h1>Every contract, end to end on Solana</h1><p class="lede">Each row is a real Kalshi "price at 5 pm ET" contract, opened as a pm-AMM market on Solana devnet at Kalshi\'s price, then resolved on-chain to Kalshi\'s official result.</p>' +
+  root.innerHTML = shell('<section class="wrap"><h1>Every contract, end to end on Solana</h1><p class="lede">Each row is a real Kalshi “price at 5 pm ET” contract, opened as a pm-AMM market on Solana devnet at Kalshi\'s price, then resolved on-chain to Kalshi\'s official result.</p>' +
     (err ? '<div class="note bad">' + esc(err) + "</div>" : "") +
-    (ms.length ? '<p class="tally"><b>' + ms.length + "</b> markets · <b>" + done.length + "</b> resolved · <b>" + match + "</b> of " + done.length + " match Kalshi</p>" : err ? "" : '<div class="note">No markets yet. Open one from the Trade page.</div>') +
+    (ms.length ? '<p class="tally"><b>' + ms.length + "</b> markets · <b>" + done.length + "</b> resolved · <b>" + match + "</b> of " + done.length + " match Kalshi</p>" : err ? "" : '<div class="note">No markets yet. <a href="/" data-nav>Open one from the Trade page</a>.</div>') +
     (ms.length ? '<div class="scroll"><table class="mk"><thead><tr><th>Contract</th><th>Opened at</th><th>Result</th><th></th></tr></thead><tbody>' + ms.map(row).join("") + "</tbody></table></div>" : "") +
     '<h2>How it works</h2><ul class="plain"><li><b>Program:</b> pm-AMM by PREDICT ' + ext(solscan("account", j?.programId || "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"), "GV1F…N16y") + ", a prediction-market AMM whose liquidity tightens as 5 pm gets closer, built for exactly this kind of price-by-a-deadline question.</li>" +
-    "<li><b>Resolution:</b> after 5 pm ET our keeper reads Kalshi's result for the ticker stored in the market's on-chain name and resolves the market. The market's authority is our builder wallet, so this is a trusted keeper, not an oracle.</li>" +
+    "<li><b>Resolution:</b> after 5 pm ET our keeper reads Kalshi's result for the ticker stored in the market's on-chain name and resolves the market. The market's authority is our builder wallet, so this is a trusted keeper, not an oracle.</li>" +
     "<li><b>Why Solana:</b> the perp you would open (Phoenix, Drift and others) is already on Solana; the capped contract sits next to it in the same wallet, trades confirm in seconds and cost a fraction of a cent.</li></ul></section>");
 }
 
 // ------------------------------------------------------------------ proof
+function fmtRange(s: string) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})\.\.(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return s;
+  const f = (y: string, mo: string, d: string, yr: boolean) => new Date(Date.UTC(+y, +mo - 1, +d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: yr ? "numeric" : undefined, timeZone: "UTC" });
+  return f(m[1], m[2], m[3], m[1] !== m[4]) + " – " + f(m[4], m[5], m[6], true);
+}
 function proofHtml() {
   const n = st.numbers;
   if (!n) return '<section class="wrap"><h1>Proof</h1><p class="muted">Loading…</p></section>';
   const lo = n.liquidation_odds, cal = lo.calibration;
-  const W = 340, H = 240, L = 40, R = 10, T = 10, B = 34, mx = 0.5;
-  const X = (p: number) => L + (p / mx) * (W - L - R), Y = (p: number) => T + (1 - p / mx) * (H - T - B);
-  const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5].map((p) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" class="g"/><text x="' + (L - 6) + '" y="' + (Y(p) + 4) + '" text-anchor="end">' + Math.round(p * 100) + '%</text><text x="' + X(p) + '" y="' + (H - 18) + '" text-anchor="middle">' + Math.round(p * 100) + "%</text>").join("");
+  const W = 340, H = 250, L = 58, R = 10, T = 10, B = 40, mx = 0.5, o = 0.03;
+  const X = (p: number) => L + ((p + o) / (mx + o)) * (W - L - R), Y = (p: number) => T + (1 - (p + o) / (mx + o)) * (H - T - B);
+  const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5].map((p) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" class="g"/><text x="' + (L - 6) + '" y="' + (Y(p) + 4) + '" text-anchor="end">' + Math.round(p * 100) + '%</text><text x="' + X(p) + '" y="' + (H - 24) + '" text-anchor="middle">' + Math.round(p * 100) + "%</text>").join("");
   const dots = cal.buckets.map((b: any) => '<circle cx="' + X(b.said) + '" cy="' + Y(b.happened) + '" r="' + Math.max(4, Math.min(11, Math.sqrt(b.n) / 8)) + '" class="dot"><title>' + b.n + " windows: said " + (b.said * 100).toFixed(1) + "%, happened " + (b.happened * 100).toFixed(1) + "%</title></circle>").join("");
-  const calSvg = '<figure class="chart sq"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Calibration of liquidation odds">' + grid + '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(mx) + '" y2="' + Y(mx) + '" class="diag"/>' + dots + '<text x="' + (L + W - R) / 2 + '" y="' + (H - 2) + '" text-anchor="middle">what the card said</text></svg><figcaption>Dots: how often liquidation really happened. Dashed line: perfect.</figcaption></figure>';
-  const calRows = cal.buckets.map((b: any) => "<tr><td>" + Math.round(b.lo * 100) + "–" + Math.round(b.hi * 100) + "%</td><td>" + b.n.toLocaleString("en-US") + "</td><td>" + (b.said * 100).toFixed(b.said < 0.01 ? 2 : 1) + "%</td><td><b>" + (b.happened * 100).toFixed(b.happened < 0.01 ? 2 : 1) + "%</b></td></tr>").join("");
-  const tRows = lo.tests.map((t: any) => "<tr><td>" + esc(t.period) + "</td><td>" + t.windows.toLocaleString("en-US") + "</td><td>" + t.brier_app.toFixed(5) + "</td><td>" + t.brier_base_rate.toFixed(5) + "</td><td>" + (t.brier_kalshi_implied != null ? t.brier_kalshi_implied.toFixed(5) : "–") + "</td><td>" + t.ci_app_minus_base_rate[0].toFixed(5) + " to " + t.ci_app_minus_base_rate[1].toFixed(5) + "</td></tr>").join("");
+  const calSvg = '<figure class="chart sq"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Calibration of liquidation odds">' + grid + '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(mx) + '" y2="' + Y(mx) + '" class="diag"/>' + dots + '<text x="' + (L + W - R) / 2 + '" y="' + (H - 4) + '" text-anchor="middle">what the card said</text><text transform="rotate(-90)" x="' + -(T + (H - T - B) / 2) + '" y="14" text-anchor="middle">what happened</text></svg><figcaption>Dots: how often liquidation really happened. Dashed line: perfect.</figcaption></figure>';
+  const calRows = cal.buckets.map((b: any) => '<tr><td class="nw">' + Math.round(b.lo * 100) + "–" + Math.round(b.hi * 100) + "%</td><td>" + b.n.toLocaleString("en-US") + "</td><td>" + (b.said * 100).toFixed(b.said < 0.01 ? 2 : 1) + "%</td><td><b>" + (b.happened * 100).toFixed(b.happened < 0.01 ? 2 : 1) + "%</b></td></tr>").join("");
+  const minus = (x: number) => (x < 0 ? "−" : "") + Math.abs(x).toFixed(5);
+  const pStart = (s: string) => { const m = /([A-Z][a-z]{2})\S*\s*(\d{4})/.exec(s); return m ? Date.parse(m[1] + " 1, " + m[2]) : 0; };
+  const tRows = [...lo.tests].sort((x: any, y: any) => pStart(x.period) - pStart(y.period)).map((t: any) => '<tr><td class="nw">' + esc(t.period) + '</td><td class="hide-sm">' + t.windows.toLocaleString("en-US") + "</td><td>" + t.brier_app.toFixed(5) + "</td><td>" + t.brier_base_rate.toFixed(5) + '</td><td class="hide-sm">' + (t.brier_kalshi_implied != null ? t.brier_kalshi_implied.toFixed(5) : "–") + '</td><td class="nw">' + minus(t.ci_app_minus_base_rate[0]) + " to " + minus(t.ci_app_minus_base_rate[1]) + "</td></tr>").join("");
   const oc = n.onchain;
   const ocHtml = oc ? '<p class="lede"><b>' + oc.markets + "</b> real Kalshi contracts opened on Solana devnet, <b>" + oc.resolved + "</b> resolved on-chain, <b>" + oc.matches + "</b> of " + oc.resolved + " the same as Kalshi's official result; " + oc.transactions + " transactions in total. " + '<a href="/markets" data-nav>See every one</a></p>' : "";
   const wm = n.worst_move, rb = n.right_but_liquidated;
   return '<section class="wrap"><h1>Proof</h1>' + ocHtml +
-    '<h2>Are the liquidation odds right?</h2><p class="lede">On ' + cal.windows.toLocaleString("en-US") + " real windows in 2026 (SOL, BTC, ETH; 3× to 20×; 1 to 24 hours before 5 pm ET) the card expected <b>" + Math.round(cal.said_total) + "</b> liquidations and <b>" + cal.happened_total + "</b> happened. It is too low when it says under 5%, and a bit high above 15%.</p>" + calSvg +
-    '<div class="scroll"><table class="t"><thead><tr><th>Card said</th><th>Windows</th><th>Average said</th><th>Happened</th></tr></thead><tbody>' + calRows + "</tbody></table></div>" +
+    '<h2>Are the liquidation odds right?</h2><p class="lede">On ' + cal.windows.toLocaleString("en-US") + " real windows in 2026 (SOL, BTC, ETH; 3× to 20×; 1 to 24 hours before 5 pm ET) the card expected <b>" + Math.round(cal.said_total) + "</b> liquidations and <b>" + cal.happened_total + "</b> happened. It is too low when it says under 5%, and a bit high above 15%.</p><div class=\"pair\">" + calSvg +
+    '<div class="scroll"><table class="t"><thead><tr><th>Card said</th><th>Windows</th><th>Average said</th><th>Happened</th></tr></thead><tbody>' + calRows + "</tbody></table></div></div>" +
     "<h2>Is it better than the simple answer?</h2><p>Simple answer: how often the same position was liquidated over the last 30 days. Score: Brier, lower is better; interval is a 95% bootstrap by day.</p>" +
-    '<div class="scroll"><table class="t"><thead><tr><th>Period</th><th>Windows</th><th>Card</th><th>30-day rate</th><th>Kalshi-implied</th><th>Card minus rate</th></tr></thead><tbody>' + tRows + "</tbody></table></div>" +
+    '<div class="scroll"><table class="t"><thead><tr><th>Period</th><th class="hide-sm">Windows</th><th>Card</th><th>30-day rate</th><th class="hide-sm">Kalshi-implied</th><th>Card minus rate, 95%</th></tr></thead><tbody>' + tRows + "</tbody></table></div>" +
     '<p class="verdict">' + esc(lo.verdict) + "</p>" +
     "<h2>What we tried that did not hold up</h2><ul class=\"plain\"><li>A “95% worst move before 5 pm” band: " + wm.improvement_pct + "% lower loss than 30-day history on " + wm.windows.toLocaleString("en-US") + " windows in " + esc(wm.period) + ", not significant, and the band was crossed " + (wm.breach_app * 100).toFixed(1) + "% of the time instead of 5%. Not shown in the app.</li>" +
     "<li>Volatility-scaled “safe leverage”: " + (n.safe_leverage.liq_rate_vol_scaled * 100).toFixed(2) + "% liquidations vs " + (n.safe_leverage.liq_rate_fixed_10x * 100).toFixed(2) + "% at a fixed 10× in " + esc(n.safe_leverage.period) + ", not significant.</li>" +
     "<li>Beating Kalshi's own prices (realised volatility, calibration, a second venue): ties on every test. That is why the contract is opened at Kalshi's price.</li>" +
-    "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(rb.period) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this.</li></ul>" +
+    "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(fmtRange(rb.period)) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this.</li></ul>" +
     '<h2>Data</h2><ul class="plain"><li>Prices: Coinbase Exchange 1-minute candles. Contracts and results: Kalshi public API (KXSOLD, KXBTCD, KXETHD).</li><li>Labels are what the real price did, not ours. Assumptions: 0.5% maintenance margin, no fees or funding.</li><li>Reproduce: <span class="mono">python3 data/evaluate_baserate.py; python3 data/stats_card.py; python3 scripts/numbers.py</span></li></ul></section>';
 }

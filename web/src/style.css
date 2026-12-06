@@ -97,3 +97,16 @@ table.t,table.mk{border-collapse:collapse;width:100%;background:var(--card);bord
 }
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.nb{display:inline-flex;align-items:center;gap:inherit;white-space:nowrap}
+.tk{white-space:nowrap}
+.nw{white-space:nowrap}
+.tickets{align-items:start}
+.primary:disabled{background:#E4E0D7!important;color:#5E6166;cursor:default}
+.t td:not(:first-child),.t th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+.pair{display:grid;grid-template-columns:minmax(0,440px) 1fr;gap:20px;align-items:center}.pair .chart.sq{max-width:none;margin:0}
+.verdict{max-width:none}
+@media (max-width:720px){
+ .hide-sm{display:none}.pair{grid-template-columns:1fr}footer{padding:18px 16px 32px}
+ .t th,.t td{padding:9px 10px}.tk{font-size:12.5px}
+}

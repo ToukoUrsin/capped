@@ -4,11 +4,14 @@ export const SERIES = { SOL: "KXSOLD", BTC: "KXBTCD", ETH: "KXETHD" };
 const COINBASE = { SOL: "SOL-USD", BTC: "BTC-USD", ETH: "ETH-USD" };
 
 const cache = new Map();
-export async function cached(key, ms, fn) {
+export async function cached(key, ms, fn, stale = 0) {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.t < ms) return hit.v;
+  if (hit && "v" in hit && Date.now() - hit.t < ms) return hit.v;
   if (hit && hit.p) return hit.p;
-  const p = fn().then((v) => { cache.set(key, { t: Date.now(), v }); return v; }).catch((e) => { if (hit) cache.set(key, hit); else cache.delete(key); throw e; });
+  const p = fn().then((v) => { cache.set(key, { t: Date.now(), v }); return v; }).catch((e) => {
+    if (hit && "v" in hit) { cache.set(key, { t: hit.t, v: hit.v }); if (Date.now() - hit.t < stale) return hit.v; } else cache.delete(key);
+    throw e;
+  });
   cache.set(key, { ...(hit || { t: 0 }), p });
   return p;
 }
@@ -42,7 +45,7 @@ async function minutes(asset) {
     const rows = (await Promise.all(parts)).flat();
     const by = new Map(rows.map((r) => [r[0], r]));
     return [...by.values()].filter((r) => r[0] > now - 86400).sort((a, b) => a[0] - b[0]);
-  });
+  }, 600000);
 }
 
 /** Trailing 24 h realised volatility of 1-minute log returns, annualised (same as data/evaluate.py). */
@@ -61,7 +64,7 @@ function is5pmET(iso) {
 
 export async function ladder(asset) {
   const series = SERIES[asset];
-  return cached("ladder:" + asset, 15000, async () => {
+  return cached("ladder:" + asset, 30000, async () => {
     const evs = (await getJson(`${KALSHI}/events?series_ticker=${series}&status=open&limit=100`)).events || [];
     const now = Date.now();
     const ev = evs.filter((e) => is5pmET(e.strike_date) && Date.parse(e.strike_date) > now + 60000)
@@ -76,16 +79,26 @@ export async function ladder(asset) {
         return { ticker: m.ticker, strike: Number(m.floor_strike), bid, ask, mid: quoted ? (bid + ask) / 2 : null, quoted, volume: Number(m.volume_fp || m.volume || 0), rules: m.rules_primary };
       })
       .sort((x, y) => x.strike - y.strike);
-    return { asset, series, event: { ticker: ev.event_ticker, title: ev.title, closes: ev.strike_date, url: `https://kalshi.com/markets/${series.toLowerCase()}` }, markets };
-  });
+    return { asset, series, event: { ticker: ev.event_ticker, title: ev.title, closes: ev.strike_date, url: `https://kalshi.com/markets/${series.toLowerCase()}` }, markets, at: new Date().toISOString() };
+  }, 900000);
 }
 
 export async function card(asset) {
-  const [rows, lad] = await Promise.all([minutes(asset), ladder(asset)]);
+  const [rows, lad] = await Promise.all([minutes(asset), ladder(asset).catch(() => ({ asset, series: SERIES[asset], event: { ticker: "", title: "", closes: next5pmET(), url: `https://kalshi.com/markets/${SERIES[asset].toLowerCase()}` }, markets: [], unavailable: true }))]);
   if (!rows.length) throw Object.assign(new Error("Coinbase returned no prices"), { status: 502 });
   const last = rows[rows.length - 1];
   const path = rows.filter((r, i) => i === rows.length - 1 || r[0] % 300 === 0).map((r) => [r[0], r[4]]);
   return { asset, spot: last[4], spotAt: new Date(last[0] * 1000 + 60000).toISOString(), rv: realisedVol(rows), nMinutes: rows.length, path, ladder: lad, fetchedAt: new Date().toISOString() };
+}
+
+/** Next 5 pm in New York as an ISO string (used when Kalshi does not answer, so the perp card still works). */
+function next5pmET() {
+  const now = Date.now();
+  for (let h = 0; h < 49; h++) {
+    const t = Math.ceil(now / 3600000) * 3600000 + h * 3600000;
+    if (t > now + 60000 && is5pmET(new Date(t).toISOString())) return new Date(t).toISOString();
+  }
+  return new Date(now + 86400000).toISOString();
 }
 
 /** Kalshi market: official result (null while open) + strike + settlement value. */
