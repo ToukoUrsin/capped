@@ -2,7 +2,7 @@
 
 Before you open a leveraged SOL, BTC or ETH perp: the live chance you get liquidated before 5 pm ET, and the same direction as a capped-loss contract you can trade on Solana.
 
-**Live:** https://hk-perps-and-prediction-m.fly.dev · **Film:** VIDEO_URL
+**Live:** https://hk-perps-and-prediction-m.fly.dev · **Film:** https://youtu.be/-Xt73-AygFw · **Technical video:** https://hk-perps-and-prediction-m.fly.dev/tech-video
 
 ## What it does
 
