@@ -13,7 +13,7 @@ Before you open a leveraged SOL, BTC or ETH perp: the live chance you get liquid
 
 ## Measured (all numbers from [numbers.json](numbers.json))
 
-ONCHAIN_LINE
+On 6 Dec 2026, from the live site with a fresh browser: Kalshi's KXSOLD-26DEC0617-T60.9999 opened as a pm-AMM market at Kalshi's 68¢ ([tx](https://explorer.solana.com/tx/5hxqUi19sA6xbBfhequ1Cs5cUPAPPg5XkxcTUQQeQAGdATW83qRXmoU82iXiKBH8HM8kkMZ989MmB3UdnmeXtNt8?cluster=devnet)), the test wallet was funded ([tx](https://explorer.solana.com/tx/39sJSHmnK9a9QNPJSSPAwpmK6mYRMkWf5rYBKv2N6cm6vWUYvu4HnYWqFoKdqebHv26xRwLsRgoyjKp2iNZNhy4i?cluster=devnet)), and 7.08 YES were bought for 5 mUSDC, confirmed in 0.8 s ([tx](https://explorer.solana.com/tx/4AjQpFa2QmhwToYT42BrgnjDJLhbVUwCuhWTpGuU5aYtmPBQupg3N5qHcqnAwZNfbm3SU5mWmxGW4oX6csEG2FN?cluster=devnet)).
 
 Liquidation odds, checked on real price paths (labels are what the price really did, not ours):
 

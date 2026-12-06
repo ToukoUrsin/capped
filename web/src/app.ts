@@ -43,7 +43,7 @@ function parseMargin(raw: string): { v?: number; msg?: string } {
   const t0 = raw.trim().replace(/^\$/, "").replace(/\s/g, "");
   if (t0 === "") return { msg: "Type a margin in dollars." };
   if (/^\d{1,3}(\.\d{3})+$/.test(t0) || /\.\d*,/.test(t0)) { const w = t0.split(",")[0].replace(/\./g, ""); return { msg: 'Is "' + t0 + '" ' + w + " dollars? Type whole dollars without dots, like " + w + "." }; }
-  let t = /^\d+,\d{1,2}$/.test(t0) ? t0.replace(",", ".") : t0.replace(/,/g, "");
+  let t = /^\d+,\d{1,2}k?$/i.test(t0) ? t0.replace(",", ".") : t0.replace(/,/g, "");
   const km = /^(\d+(?:\.\d+)?)k$/i.exec(t); if (km) t = String(Number(km[1]) * 1000);
   if (!/^\d+(\.\d+)?$/.test(t)) return { msg: "Numbers only, like 250." };
   const x = Number(t);
