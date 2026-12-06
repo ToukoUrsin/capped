@@ -239,7 +239,7 @@ async function prepare() {
     dev.busy = "Setting up a test wallet in this browser…"; renderTrade();
     const w = await walletP;
     dev.wallet = w.address; dev.usdc = w.balances.usdc;
-    if (w.funded) dev.log.push({ text: "Test wallet funded with devnet mUSDC (" + w.funded + ").", sig: w.sig });
+    if (w.funded) dev.log.push({ text: "Test wallet funded (" + w.funded + ").", sig: w.sig });
     dev.busy = "";
     await refresh();
   } catch (e) { dev.busy = ""; dev.err = (await devnetMod()).friendlyError(e); }
@@ -348,7 +348,7 @@ async function renderWall() {
       if (e.key !== "g") return;
       wall.classList.remove("hold");
       const t0 = performance.now();
-      const tick = (now: number) => { const k = Math.max(0, Math.min(N, Math.floor((now - t0 - 600) / 24) + 1)); c.textContent = String(k); if (k < N) requestAnimationFrame(tick); else setTimeout(() => wall.classList.add("lit"), 900); };
+      const tick = (now: number) => { const k = Math.max(0, Math.min(N, Math.floor((now - t0 - 400) / 14) + 1)); c.textContent = String(k); if (k < N) requestAnimationFrame(tick); else setTimeout(() => wall.classList.add("lit"), 900); };
       requestAnimationFrame(tick);
     }, { once: true });
     return;

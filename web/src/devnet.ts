@@ -2,7 +2,7 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import type { PmAmmClient } from "@pm-amm/sdk";
-import { createBurnerClient, ensureFunded, getBalances, loadOrCreateBurner, type Balances } from "./burner";
+import { createBurnerClient, ensureFunded, getBalances, loadOrCreateBurner, LOW, type Balances } from "./burner";
 import { fetchMarkets, marketState, minOutput, quoteSwap } from "./pm-amm-helpers";
 
 const RPC = "https://api.devnet.solana.com";
@@ -22,13 +22,13 @@ export function wallet() {
       client = createBurnerClient(conn, kp);
       let { balances, fund } = await ensureFunded(conn, kp.publicKey);
       if (!fund) return { address: kp.publicKey.toBase58(), balances, funded: null };
-      if (fund.funded) return { address: kp.publicKey.toBase58(), balances, funded: "pm-AMM faucet", sig: fund.signature };
-      // Public faucet capped or down: our builder wallet tops the test wallet up instead.
+      if (fund.funded && balances.sol >= LOW.sol) return { address: kp.publicKey.toBase58(), balances, funded: "pm-AMM faucet", sig: fund.signature };
+      // Public faucet capped, down, or out of SOL for fees: our builder wallet tops the test wallet up.
       const r = await fetch("/api/fund", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: kp.publicKey.toBase58() }) });
       const j = await r.json();
       if (!r.ok || !j.funded) { if (balances.usdc >= 5 && balances.sol > 0.001) return { address: kp.publicKey.toBase58(), balances, funded: null }; throw new Error("Could not fund the test wallet: " + (j.error || j.reason || fund.reason)); }
       balances = await getBalances(conn, kp.publicKey);
-      return { address: kp.publicKey.toBase58(), balances, funded: "Capped's devnet wallet", sig: j.signature };
+      return { address: kp.publicKey.toBase58(), balances, funded: fund.funded ? "mUSDC from the pm-AMM faucet, SOL for fees from Capped's devnet wallet" : "Capped's devnet wallet", sig: j.signature };
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
