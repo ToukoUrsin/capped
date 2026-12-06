@@ -188,3 +188,5 @@ html.film-wall .wall.hold .wt,html.film-wall .wall.hold .wt .wd{animation:none;o
 .mine h2{margin:0 0 4px;font-size:20px}
 .mine li{margin:10px 0}
 .mine .primary.small{padding:6px 12px;font-size:15px;width:auto;display:inline-block;margin-left:4px}
+.secondary{display:block;width:100%;border:1px solid var(--ink);background:transparent;color:var(--ink);font-weight:600;font-size:15px;padding:11px 16px;border-radius:12px;margin:6px 0 4px}
+.secondary:hover:not(:disabled){background:#ECE8DF}.secondary:disabled{opacity:.5;cursor:default}

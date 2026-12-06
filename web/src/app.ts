@@ -13,7 +13,7 @@ const cents = (p: number) => Math.round(p * 100) + "¢";
 const pctTxt = (p: number) => (p < 0.005 ? "under 1%" : p > 0.995 ? "over 99%" : Math.round(p * 100) + "%");
 const strikeTxt = (k: number) => money(Math.round(k * 100) / 100, k >= 1000 ? 0 : 2);
 const ASSETS = ["SOL", "BTC", "ETH"] as const;
-const LEVS = [5, 10, 20, 50];
+const LEVS = [3, 5, 10, 20];
 const ICON = {
   out: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3h7v7M13 3 5 11"/></svg>',
   x: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
@@ -28,7 +28,7 @@ let root: HTMLElement;
 const st = {
   asset: (localStorage.getItem("cap-asset") as string) || "SOL",
   side: ((localStorage.getItem("cap-side") as Side) || "long") as Side,
-  lev: Number(localStorage.getItem("cap-lev")) || 20,
+  lev: LEVS.includes(Number(localStorage.getItem("cap-lev"))) ? Number(localStorage.getItem("cap-lev")) : 20,
   stake: Number(localStorage.getItem("cap-stake")) || 100,
   strikeShift: 0,
   card: null as Card | null,
@@ -58,7 +58,7 @@ function parseMargin(raw: string): { v?: number; msg?: string } {
   const a = q.get("asset"), s = q.get("side"), lv = q.get("lev") || q.get("leverage"), m = q.get("margin") || q.get("stake");
   if (a) { const u = a.trim().toUpperCase(); if ((ASSETS as readonly string[]).includes(u)) st.asset = u; else bad.push("asset " + a + " (SOL, BTC or ETH)"); }
   if (s) { const l = s.trim().toLowerCase(); if (l === "long" || l === "short") st.side = l; else bad.push("side " + s + " (long or short)"); }
-  if (lv) { const n = Number(lv.trim().replace(/x$/i, "")); if (LEVS.includes(n)) st.lev = n; else bad.push("leverage " + lv + " (5, 10, 20 or 50)"); }
+  if (lv) { const n = Number(lv.trim().replace(/x$/i, "")); if (LEVS.includes(n)) st.lev = n; else bad.push("leverage " + lv + " (3, 5, 10 or 20: the range the odds were tested on)"); }
   if (m) { const p = parseMargin(m); if (p.v != null) st.stake = p.v; else bad.push("margin " + m + " (" + String(p.msg).replace(/\.$/, "") + ")"); }
   if (a || s || lv || m) save();
   if (bad.length) linkMsg = "Not used from the link: " + bad.join(", ") + ".";
@@ -156,7 +156,7 @@ function chart(c: Card, liq: number, strike: number | null) {
   const liqLine = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(liq) + '" y2="' + Y(liq) + '" class="liq"/>';
   const kLine = strike ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(strike) + '" y2="' + Y(strike) + '" class="cap"/>' : "";
   const spotLab = labTxt;
-  return '<figure class="chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(c.asset) + ' price over the last ' + Math.round(hrs) + ' hours, with your liquidation price and the contract strike">' + fut + ticks + end + liqLine + kLine +
+  return '<figure class="chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(c.asset) + ' price over the last 24 hours and the time left to 5 pm ET, with your liquidation price and the contract strike">' + fut + ticks + end + liqLine + kLine +
     '<path d="' + line + '" class="px"/><circle cx="' + X(last[0]) + '" cy="' + Y(last[1]) + '" r="4.5" class="now"/>' + spotLab + "</svg>" +
     '<figcaption><span><i class="k px"></i>' + esc(c.asset) + " last 24 h (Coinbase)</span><span><i class=\"k liq\"></i>Perp liquidated here</span>" + (strike ? '<span><i class="k cap"></i>Contract strike</span>' : "") + "</figcaption></figure>";
 }
@@ -239,6 +239,7 @@ function bindTrade(c: Card | null) {
       const pos = inp.selectionStart; renderTrade();
       const n = root.querySelector<HTMLInputElement>("[data-stake]"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
     });
+    inp.addEventListener("change", () => { if (parseMargin(inp.value).v != null && Number(inp.value) !== st.stake) inp.dispatchEvent(new Event("input")); });
     inp.addEventListener("blur", () => { const ok = parseMargin(inp.value).v != null; if (stakeDraft == null && ok) return; const bad = !!stakeMsg || !ok; stakeDraft = null; stakeMsg = ""; if (bad) renderTrade(); else inp.value = String(st.stake); });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   }
@@ -311,6 +312,21 @@ async function buy(side: "yes" | "no") {
   renderTrade();
 }
 
+async function sell(side: "yes" | "no") {
+  const have = dev.pos[side];
+  if (dev.busy || !dev.pda || !have) return;
+  dev.err = ""; dev.busy = "Selling back to the pool…"; renderTrade();
+  try {
+    const x = await devnetMod();
+    const t0 = performance.now();
+    const r = await x.sell(dev.pda, side, have);
+    const secs = (performance.now() - t0) / 1000;
+    dev.busy = ""; await refresh();
+    dev.log.push({ text: "Sold " + have.toFixed(2) + " " + side.toUpperCase() + " for " + r.usdc.toFixed(2) + " mUSDC (average " + Math.round(r.avgPrice * 100) + "¢), confirmed in " + secs.toFixed(1) + " s.", sig: r.signature });
+  } catch (e) { dev.busy = ""; dev.err = (await devnetMod()).friendlyError(e); }
+  renderTrade();
+}
+
 async function claim() {
   if (dev.busy || !dev.pda) return;
   dev.busy = "Claiming…"; renderTrade();
@@ -331,7 +347,7 @@ function sheetHtml(c: Card) {
   const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + " (Kalshi " + cents(k.price) + "). " : "") + "</p>" +
     '<div class="sizes" role="group" aria-label="Test size">' + [2, 5, 10].map((n) => '<button class="chip' + (dev.size === n ? " on" : "") + '" data-size="' + n + '" aria-pressed="' + (dev.size === n) + '">' + n + " mUSDC</button>").join("") + "</div>" +
     (dev.quote && dev.quote.usdc === dev.size && dev.quote.side === k.buy ? '<p class="fine">Quote from the pool: about ' + dev.quote.tokens.toFixed(2) + " " + k.buy.toUpperCase() + " at an average " + cents(dev.quote.avgPrice) + (yesNow != null ? " (pool " + cents(yesNow) + "; the gap is price impact). Slippage limit 1.5%." : ".") + "</p>" : "") +
-    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · " + dev.size + " mUSDC</button>" + '<p class="fine">Test sizes into a 50 mUSDC pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
+    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · " + dev.size + " mUSDC</button>" + (dev.pos[k.buy] ? '<button class="secondary" data-sell="' + k.buy + '"' + (dev.busy ? " disabled" : "") + ">Sell my " + dev.pos[k.buy].toFixed(2) + " " + k.buy.toUpperCase() + " back to the pool</button>" : "") + '<p class="fine">Test sizes into a small devnet pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
   const s4 = dev.resolved ? "<p>Resolved <b>" + esc(String(dev.winner).toUpperCase()) + "</b>, the same as Kalshi's official result.</p>" + ((k.buy === "yes" ? dev.pos.yes : dev.pos.no) && dev.winner === k.buy ? '<button class="primary" data-claim' + (dev.busy ? " disabled" : "") + ">Claim winnings</button>" : "")
     : "<p>At 5 pm ET Kalshi settles. Our keeper writes the same result on-chain; winners claim 1 mUSDC per token. " + '<a href="/markets" data-nav>Past markets</a></p>';
   const log = dev.log.map((l) => "<li>" + esc(l.text) + (l.sig ? " " + ext(solscan("tx", l.sig), "tx") : "") + "</li>").join("");
@@ -346,6 +362,7 @@ function bindSheet(_c: Card) {
   root.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => (b.onclick = () => { if (b.classList.contains("scrim") && Date.now() - sheetAt < 700) return; closeSheet(); }));
   root.querySelector<HTMLButtonElement>("[data-buy]")?.addEventListener("click", (e) => buy((e.currentTarget as HTMLElement).dataset.buy as "yes" | "no"));
   root.querySelector<HTMLButtonElement>("[data-claim]")?.addEventListener("click", claim);
+  root.querySelector<HTMLButtonElement>("[data-sell]")?.addEventListener("click", (e) => sell((e.currentTarget as HTMLElement).dataset.sell as "yes" | "no"));
   root.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((b) => (b.onclick = () => { dev.size = Number(b.dataset.size); dev.quote = null; renderTrade(); refresh(); }));
   root.querySelector<HTMLButtonElement>("[data-again]")?.addEventListener("click", () => { dev.err = ""; dev.pda ? refresh() : prepare(); });
 }

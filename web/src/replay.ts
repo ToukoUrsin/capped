@@ -45,7 +45,7 @@ function build() {
   const tabs = data.map((x, i) => '<button role="tab" aria-selected="' + (i === cur) + '" data-rp="' + i + '">' + ET(x.end, { month: "short", day: "numeric" }) + "</button>").join("");
   el.innerHTML =
     '<div class="rp-head"><p class="eyebrow">A real day, replayed · ' + day(r.end) + '</p><div class="rp-tabs" role="tablist" aria-label="Pick a day">' + tabs + "</div></div>" +
-    '<h2 class="rp-title">' + r.leverage + "× " + r.side + " " + r.asset + " at " + $(r.entry) + ", " + tm(r.start) + ' ET. <span class="risk">Liquidated at ' + tm(r.liquidated_at) + '.</span> <span class="rp-end">At 5\u00a0pm ' + r.asset + " was " + $(r.close_5pm_coinbase) + ".</span></h2>" +
+    '<h2 class="rp-title">' + r.leverage + "× " + r.side + " " + r.asset + " at " + $(r.entry) + ", " + tm(r.start) + ' ET. <span class="risk">Liquidated at ' + tm(r.liquidated_at) + '.</span> <span class="rp-end">At 5\u00a0pm ' + r.asset + " was " + $(r.close_5pm_coinbase) + " on Coinbase.</span></h2>" +
     '<figure class="chart rp-chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + r.asset + " price from " + tm(r.start) + " to 5 pm ET on " + day(r.end) + '">' + ticks +
     '<line x1="' + L + '" x2="' + (W - Rm) + '" y1="' + Y(r.liq) + '" y2="' + Y(r.liq) + '" class="liq"/>' + lab(Y(r.liq), $(r.liq), "liql") +
     '<line x1="' + L + '" x2="' + (W - Rm) + '" y1="' + Y(r.contract.strike) + '" y2="' + Y(r.contract.strike) + '" class="cap"/>' + lab(Y(r.contract.strike), $(r.contract.strike), "capl") +
@@ -57,7 +57,7 @@ function build() {
     '<figcaption><span><i class="k px"></i>' + r.asset + ' (Coinbase, 1 min)</span><span><i class="k liq"></i>Perp liquidated here</span><span><i class="k cap"></i>Kalshi strike</span><span class="rp-clock mono">' + tm(r.start) + "</span></figcaption></figure>" +
     '<div class="rp-pair"><div class="rp-side perp"><p class="rp-k">Perp, $' + r.stake + " margin</p><p class=\"rp-v\" data-perp>$" + r.stake + '</p><p class="rp-n" data-perpn>open</p></div>' +
     '<div class="rp-side capped"><p class="rp-k">Capped: ' + r.contract.buy.toUpperCase() + " " + (r.contract.buy === "yes" ? "≥ " : "< ") + $(r.contract.strike) + " at 5\u00a0pm, " + Math.round(r.contract.price * 100) + '¢</p><p class="rp-v" data-cap>$' + r.stake + '</p><p class="rp-n" data-capn>most you can lose: $' + r.stake + "</p></div></div>" +
-    '<p class="fine rp-src">Real prices: Coinbase 1-minute candles; Kalshi ' + r.contract.ticker + " quote at " + tm(r.start) + " ET and its official result (settled at " + $(r.kalshi_settle) + "). " + data.filter((x) => x.contract.won).length + " of " + data.length + " such days the capped contract paid; on the other it lost the stake too. <button class=\"link\" data-rp-again>Replay</button></p>";
+    '<p class="fine rp-src">Real prices: Coinbase 1-minute candles; Kalshi ' + r.contract.ticker + " quote at " + tm(r.start) + " ET and its official result (Kalshi's settlement index " + $(r.kalshi_settle) + ", which differs slightly from Coinbase). " + data.filter((x) => x.contract.won).length + " of " + data.length + " such days the capped contract paid; on the other it lost the stake too. <button class=\"link\" data-rp-again>Replay</button></p>";
   el.querySelectorAll<HTMLButtonElement>("[data-rp]").forEach((b) => (b.onclick = () => { cur = Number(b.dataset.rp); clearInterval(poll); build(); if (!reduced()) play(true); }));
   el.querySelector<HTMLButtonElement>("[data-rp-again]")!.onclick = () => play(true);
   if (played.has(cur)) finish(); else watch();
@@ -123,7 +123,7 @@ function setSides(phase: "open" | "liq" | "end", _done: boolean) {
   const r = data[cur];
   const q = (s: string) => el!.querySelector<HTMLElement>(s)!;
   if (phase === "open") { q("[data-perp]").textContent = "$" + r.stake; q("[data-perpn]").textContent = "open"; q("[data-cap]").textContent = "$" + r.stake; q("[data-capn]").textContent = "most you can lose: $" + r.stake; return; }
-  q("[data-perp]").textContent = "$0"; q("[data-perpn]").textContent = usd(r.perp_pnl) + ", liquidated at " + tm(r.liquidated_at) + " (" + $(r.liquidated_px) + ")";
+  q("[data-perp]").textContent = "$0"; q("[data-perpn]").textContent = usd(r.perp_pnl) + ", liquidated at " + tm(r.liquidated_at) + " (price crossed " + $(r.liq) + "; that minute's low " + $(r.liquidated_px) + ")";
   if (phase === "end") {
     q("[data-cap]").textContent = "$" + r.contract.payout.toFixed(2).replace(/\.00$/, "");
     q("[data-capn]").textContent = (r.contract.won ? usd(r.capped_pnl) + ": Kalshi settled " + r.contract.result.toUpperCase() + " at " + $(r.kalshi_settle) : usd(r.capped_pnl) + ": Kalshi settled " + r.contract.result.toUpperCase() + " at " + $(r.kalshi_settle) + ", so this one lost too");

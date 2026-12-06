@@ -57,12 +57,7 @@ async function mirror(asset, ticker) {
   if (!m) throw Object.assign(new Error("that Kalshi contract is not in today's 5 pm ET ladder"), { status: 400 });
   const existing = (await devnetMarkets()).find((d) => tickerOf(d) === ticker);
   if (existing) {
-    // A visitor is about to trade a pool that may have drifted: pull it back to Kalshi's mid first (test money, builder wallet).
-    if (m.quoted && !existing.resolved && Math.abs(existing.price - m.mid) > 0.03) {
-      const r = await pm.syncPrice(existing.pda, m.mid).catch((e) => ({ error: e.message }));
-      forget("devnet");
-      return { ...existing, price: r.to ?? existing.price, reused: true, synced: r };
-    }
+    // Visitors trade the pool as it is; only the hourly keeper trades drifted pools back toward Kalshi's mid.
     return { ...existing, reused: true };
   }
   if (!m.quoted) throw Object.assign(new Error("Kalshi has no two-sided quote on that contract right now, so there is no price to open at"), { status: 400 });
@@ -70,7 +65,7 @@ async function mirror(asset, ticker) {
   const bb = await pm.builderBalances().catch(() => null);
   if (bb && (bb.sol < 0.03 || bb.usdc < 55)) throw Object.assign(new Error("The demo's devnet wallet is low on test funds right now, so it cannot open a new market for this strike. Markets already open are listed on the On Solana page."), { status: 503 });
   const name = `${ticker}|${shortQ(asset, m.strike)}`;
-  const p = pm.createMarket({ name, endTs: Date.parse(lad.event.closes) / 1000, priceBps: m.mid * 10000 })
+  const p = pm.createMarket({ name, endTs: Date.parse(lad.event.closes) / 1000, priceBps: m.mid * 10000, depositUsdc: bb && bb.usdc >= 300 ? 200 : 50 })
     .then((r) => { forget("devnet"); return { ...r, name, initialPriceBps: Math.max(100, Math.min(9900, Math.round(m.mid * 10000))), endTs: Date.parse(lad.event.closes) / 1000, resolved: false, winner: null, price: m.mid, reused: false }; })
     .finally(() => creating.delete(ticker));
   creating.set(ticker, p);

@@ -65,6 +65,17 @@ export async function quote(pda: string, side: "yes" | "no", usdc: number) {
   return { usdc, tokens: q.out / 1e6, avgPrice: raw / q.out };
 }
 
+/** Sell YES or NO tokens back to the pool for mUSDC (human units), with the same 1.5% slippage limit. */
+export async function sell(pda: string, side: "yes" | "no", tokens: number) {
+  await wallet();
+  const { account } = await market(pda);
+  const raw = Math.floor(tokens * 1e6);
+  const dir = side === "yes" ? "yesToUsdc" : "noToUsdc";
+  const q = quoteSwap(account, dir, raw);
+  const sig = await client!.send.swap(new PublicKey(pda), dir, raw, minOutput(q, 150));
+  return { signature: sig, usdc: q.out / 1e6, avgPrice: q.out / raw };
+}
+
 export async function position(pda: string) {
   const w = await wallet();
   const owner = new PublicKey(w.address), mk = new PublicKey(pda);
