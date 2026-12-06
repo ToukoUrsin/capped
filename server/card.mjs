@@ -88,7 +88,7 @@ export async function card(asset) {
   if (!rows.length) throw Object.assign(new Error("Coinbase returned no prices"), { status: 502 });
   const last = rows[rows.length - 1];
   const path = rows.filter((r, i) => i === rows.length - 1 || r[0] % 300 === 0).map((r) => [r[0], r[4]]);
-  return { asset, spot: last[4], spotAt: new Date(last[0] * 1000 + 60000).toISOString(), rv: realisedVol(rows), nMinutes: rows.length, path, ladder: lad, fetchedAt: new Date().toISOString() };
+  return { asset, spot: last[4], spotAt: new Date(Math.min(Date.now(), last[0] * 1000 + 60000)).toISOString(), rv: realisedVol(rows), nMinutes: rows.length, path, ladder: lad, fetchedAt: new Date().toISOString() };
 }
 
 /** Next 5 pm in New York as an ISO string (used when Kalshi does not answer, so the perp card still works). */

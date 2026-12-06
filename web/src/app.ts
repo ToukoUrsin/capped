@@ -37,7 +37,18 @@ const st = {
   numbers: null as any,
 };
 const save = () => { localStorage.setItem("cap-asset", st.asset); localStorage.setItem("cap-side", st.side); localStorage.setItem("cap-lev", String(st.lev)); localStorage.setItem("cap-stake", String(st.stake)); };
-let stakeDraft: string | null = null, stakeMsg = "";
+let stakeDraft: string | null = null, stakeMsg = "", linkMsg = "";
+// Deep link: /?asset=ETH&side=short&lev=10&margin=500. Anything we cannot use is named on the page, never silently dropped.
+{
+  const q = new URLSearchParams(location.search), bad: string[] = [];
+  const a = q.get("asset"), s = q.get("side"), lv = q.get("lev") || q.get("leverage"), m = q.get("margin") || q.get("stake");
+  if (a) { const u = a.trim().toUpperCase(); if ((ASSETS as readonly string[]).includes(u)) st.asset = u; else bad.push("asset " + a + " (SOL, BTC or ETH)"); }
+  if (s) { const l = s.trim().toLowerCase(); if (l === "long" || l === "short") st.side = l; else bad.push("side " + s + " (long or short)"); }
+  if (lv) { const n = Number(lv.trim().replace(/x$/i, "")); if (LEVS.includes(n)) st.lev = n; else bad.push("leverage " + lv + " (5, 10, 20 or 50)"); }
+  if (m) { const n = Number(m.trim().replace(/^\$/, "").replace(/,/g, "")); if (Number.isFinite(n) && n >= 1 && n <= 1000000) st.stake = Math.round(n); else bad.push("margin " + m + " ($1 to $1,000,000)"); }
+  if (a || s || lv || m) save();
+  if (bad.length) linkMsg = "Not used from the link: " + bad.join(", ") + ".";
+}
 const route = () => location.pathname.replace(/\/+$/, "") || "/";
 // ?film=replay|wall: full-frame layouts used only to film the demo (same data, no header).
 const FILM = new URLSearchParams(location.search).get("film") || "";
@@ -134,7 +145,7 @@ function renderTrade() {
   const seg = (name: string, opts: (string | number)[], cur: string | number, lab = (o: any) => String(o)) =>
     '<span class="seg" role="radiogroup" aria-label="' + name + '">' + opts.map((o) => '<button role="radio" aria-checked="' + (o === cur) + '" data-' + name + '="' + o + '">' + lab(o) + "</button>").join("") + "</span>";
   const ask = '<div class="ask"><p class="sentence">' + seg("side", ["long", "short"], st.side, (o) => (o === "long" ? "Long" : "Short")) + seg("asset", [...ASSETS], st.asset) + '<span class="w">at</span>' + seg("lev", LEVS, st.lev, (o) => o + "×") +
-    '<span class="nb"><span class="w">with</span><label class="stake"><span>$</span><input inputmode="numeric" aria-label="Margin in dollars" value="' + esc(stakeDraft ?? String(st.stake)) + '" data-stake maxlength="12"' + (stakeMsg ? ' aria-invalid="true" aria-describedby="stake-msg"' : "") + '></label><span class="w">until 5 pm ET</span></span></p>' + (stakeMsg ? '<p class="stake-msg" id="stake-msg" role="status">' + esc(stakeMsg) + "</p>" : "") + "</div>";
+    '<span class="nb"><span class="w">with</span><label class="stake"><span>$</span><input inputmode="numeric" aria-label="Margin in dollars" value="' + esc(stakeDraft ?? String(st.stake)) + '" data-stake maxlength="12"' + (stakeMsg ? ' aria-invalid="true" aria-describedby="stake-msg"' : "") + '></label><span class="w">until 5 pm ET</span></span></p>' + (stakeMsg ? '<p class="stake-msg" id="stake-msg" role="status">' + esc(stakeMsg) + "</p>" : "") + (linkMsg ? '<p class="stake-msg" role="status">' + esc(linkMsg) + "</p>" : "") + "</div>";
   let body = "";
   if (st.err && !c) body = '<div class="note bad">Live prices did not load: ' + esc(st.err) + '. <button class="link" data-retry>Try again</button></div>';
   else if (!c) body = '<div class="skel chart-skel"></div><div class="tickets"><div class="skel"></div><div class="skel"></div></div>';
@@ -164,6 +175,7 @@ function tradeBody(c: Card) {
     capped = '<article class="ticket capped"><h2>Capped, same direction</h2><p class="big safe">$' + stake.toLocaleString("en-US") + '</p><p class="cap1">the most you can lose. No liquidation: only the 5 pm price counts.</p>' +
       '<dl><div><dt>Pays</dt><dd>' + usd0(n) + " if " + esc(c.asset) + " is " + word + ' <span class="strike"><button class="step" data-shift="-1" aria-label="Lower strike"' + (k.idx === 0 ? " disabled" : "") + ">" + ICON.l + "</button>" + strikeTxt(k.m.strike) + '<button class="step" data-shift="1" aria-label="Higher strike"' + (k.idx === k.n - 1 ? " disabled" : "") + ">" + ICON.r + "</button></span> at 5 pm ET</dd></div>" +
       "<div><dt>Price</dt><dd>" + cents(k.price) + " per $1 payout on Kalshi " + ext(c.ladder.event!.url, '<span class="tk">' + esc(k.m.ticker) + "</span>") + "</dd></div></dl>" +
+      (n > k.m.volume ? '<p class="fine">Kalshi has traded ' + Math.round(k.m.volume).toLocaleString("en-US") + " of these contracts today. Buying " + Math.round(n).toLocaleString("en-US") + " there would move the price, so a real fill would cost more than " + cents(k.price) + ".</p>" : "") +
       '<button class="primary" data-solana>Try it on Solana devnet</button><p class="fine">Opens this exact Kalshi contract as a pm-AMM market on Solana devnet, with a test wallet. Resolves to Kalshi\'s official result.</p></article>';
   }
   // outcome table
@@ -182,7 +194,7 @@ function tradeBody(c: Card) {
     }).join("");
     table = '<div class="outcomes"><table><caption>If ' + esc(c.asset) + " at 5 pm ET is…</caption><thead><tr><th></th><th>Perp</th><th>Capped</th></tr></thead><tbody>" + rows + '</tbody></table><p class="fine">Perp column assumes it was not liquidated on the way (the left card gives that chance), 0.5% maintenance margin, no fees or funding. Capped column is before Kalshi or pm-AMM fees.</p></div>';
   }
-  const meta = '<p class="meta"><b>' + esc(c.asset) + " " + strikeTxt(c.spot) + "</b> now · 5 pm ET in " + countdown(h) + '<span class="hide-sm"> · updated ' + new Date(c.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "</span></p>";
+  const meta = '<p class="meta"><b>' + esc(c.asset) + " " + strikeTxt(c.spot) + "</b> now · 5 pm ET in " + countdown(h) + '<span class="hide-sm"> · updated ' + new Date(c.fetchedAt).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET" + "</span></p>";
   return meta + chart(c, liq, k ? k.m.strike : null) + '<div class="tickets">' + perp + capped + "</div>" + table;
 }
 
@@ -197,9 +209,14 @@ function bindTrade(c: Card | null) {
   if (inp) {
     // Live: numbers follow every keystroke; a bad value is named, never silently changed.
     inp.addEventListener("input", () => {
-      const raw = inp.value, t = raw.trim().replace(/^\$/, "").replace(/,/g, "");
+      const raw = inp.value, t0 = raw.trim().replace(/^\$/, "").replace(/\s/g, "");
+      // 1.000 (a thousand in much of Europe, one in the US) is ambiguous: ask. 250,00 is a decimal comma. 2k = 2000.
+      const amb = /^\d{1,3}(\.\d{3})+$/.test(t0) || /\.\d*,/.test(t0);
+      let t = /^\d+,\d{1,2}$/.test(t0) ? t0.replace(",", ".") : t0.replace(/,/g, "");
+      const km = /^(\d+(?:\.\d+)?)k$/i.exec(t); if (km) t = String(Number(km[1]) * 1000);
       let msg = "";
       if (t === "") msg = "Type a margin in dollars.";
+      else if (amb) msg = 'Is "' + t0 + '" ' + t0.split(",")[0].replace(/\./g, "") + " dollars? Type whole dollars without dots, like " + t0.split(",")[0].replace(/\./g, "") + ".";
       else if (!/^\d+(\.\d+)?$/.test(t)) msg = "Numbers only, like 250.";
       else { const v = Math.round(Number(t)); if (v < 1) msg = "The margin is at least $1."; else if (v > 1000000) msg = "The margin is at most $1,000,000."; else { st.stake = v; save(); } }
       stakeDraft = raw; stakeMsg = msg ? msg + " Still showing $" + st.stake.toLocaleString("en-US") + "." : "";

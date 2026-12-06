@@ -149,7 +149,13 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const ip = String(req.headers["fly-client-ip"] || req.socket.remoteAddress || "");
   try {
-    if (url.pathname === "/api/card") return send(res, 200, await card(assetOf(url.searchParams.get("asset"))));
+    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health"];
+    if (getOnly.includes(url.pathname) && req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "use GET" });
+    if (url.pathname === "/api/card") {
+      const qa = [...url.searchParams].find(([k]) => k.toLowerCase() === "asset")?.[1];
+      if (!qa) return send(res, 400, { error: "add ?asset=SOL, BTC or ETH" });
+      return send(res, 200, await card(assetOf(qa)));
+    }
     if (url.pathname === "/api/numbers") return send(res, 200, NUMBERS);
     if (url.pathname === "/api/markets") { resolveDue().catch((e) => console.error("resolve", e.message)); return send(res, 200, { markets: await marketsView(), programId: pm?.PROGRAM_ID, usdcMint: pm?.USDC_MINT }); }
     if (url.pathname === "/api/mirror" && req.method === "POST") {
