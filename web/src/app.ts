@@ -10,7 +10,7 @@ const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "
 const money = (x: number, d?: number) => "$" + x.toLocaleString("en-US", { minimumFractionDigits: d ?? (x >= 1000 ? 0 : 2), maximumFractionDigits: d ?? (x >= 1000 ? 0 : 2) });
 const usd0 = (x: number) => (x < 0 ? "−" : "") + "$" + Math.abs(Math.round(x)).toLocaleString("en-US");
 const cents = (p: number) => Math.round(p * 100) + "¢";
-const pctTxt = (p: number) => (p < 0.005 ? "under 1%" : p > 0.995 ? "over 99%" : Math.round(p * 100) + "%");
+const pctTxt = (p: number) => (p < 0.01 ? "under 1%" : p > 0.995 ? "over 99%" : Math.round(p * 100) + "%");
 const strikeTxt = (k: number) => money(Math.round(k * 100) / 100, k >= 1000 ? 0 : 2);
 const ASSETS = ["SOL", "BTC", "ETH"] as const;
 const LEVS = [3, 5, 10, 20];
@@ -197,7 +197,7 @@ function tradeBody(c: Card) {
     const n = stake / k.price, word = k.buy === "yes" ? "at or above" : "below";
     capped = '<article class="ticket capped"><h2>Capped: same view, a 5 pm contract</h2><p class="big safe">$' + stake.toLocaleString("en-US") + '</p><p class="cap1">the most you can lose. No liquidation: only the 5 pm price counts. A different bet from the perp: on the wrong side of the strike at 5 pm, you lose the whole stake.</p>' +
       '<dl><div><dt>Pays</dt><dd>' + usd0(n) + " if " + esc(c.asset) + " is " + word + ' <span class="strike"><button class="step" data-shift="-1" aria-label="Lower strike"' + (k.idx === 0 ? " disabled" : "") + ">" + ICON.l + "</button>" + strikeTxt(k.m.strike) + '<button class="step" data-shift="1" aria-label="Higher strike"' + (k.idx === k.n - 1 ? " disabled" : "") + ">" + ICON.r + "</button></span> at 5 pm ET</dd></div>" +
-      "<div><dt>Price</dt><dd>" + cents(k.price) + " per $1 payout on Kalshi " + ext(c.ladder.event!.url, '<span class="tk">' + esc(k.m.ticker) + "</span>") + "</dd></div></dl>" +
+      "<div><dt>Price</dt><dd>" + cents(k.price) + " per $1 payout on " + ext(c.ladder.event!.url, "Kalshi") + ' (ask), contract <span class="tk">' + esc(k.m.ticker) + "</span>" + "</dd></div></dl>" +
       (n > k.m.volume ? '<p class="fine">Kalshi has traded ' + Math.round(k.m.volume).toLocaleString("en-US") + " of these contracts today. Buying " + Math.round(n).toLocaleString("en-US") + " there would move the price, so a real fill would cost more than " + cents(k.price) + ".</p>" : "") +
       '<button class="primary" data-solana>Try it on Solana devnet</button><p class="fine">Opens this exact Kalshi contract as a pm-AMM market on Solana devnet, with a test wallet. Resolves to Kalshi\'s official result.</p></article>';
   }
@@ -239,8 +239,13 @@ function bindTrade(c: Card | null) {
       const pos = inp.selectionStart; renderTrade();
       const n = root.querySelector<HTMLInputElement>("[data-stake]"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
     });
-    inp.addEventListener("change", () => { if (parseMargin(inp.value).v != null && Number(inp.value) !== st.stake) inp.dispatchEvent(new Event("input")); });
-    inp.addEventListener("blur", () => { const ok = parseMargin(inp.value).v != null; if (stakeDraft == null && ok) return; const bad = !!stakeMsg || !ok; stakeDraft = null; stakeMsg = ""; if (bad) renderTrade(); else inp.value = String(st.stake); });
+    inp.addEventListener("change", () => { if (inp.value !== (stakeDraft ?? String(st.stake))) inp.dispatchEvent(new Event("input")); });
+    inp.addEventListener("blur", () => {
+      const p = parseMargin(inp.value);
+      // A bad value stays on screen with its message; it is never swapped back silently.
+      if (p.v == null) { const m = p.msg + " Still showing $" + st.stake.toLocaleString("en-US") + "."; if (stakeDraft !== inp.value || stakeMsg !== m) { stakeDraft = inp.value; stakeMsg = m; renderTrade(); } return; }
+      if (stakeDraft == null) return; stakeDraft = null; stakeMsg = ""; inp.value = String(st.stake);
+    });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   }
   if (st.sheet && c) bindSheet(c);
@@ -340,7 +345,7 @@ function sheetHtml(c: Card) {
   if (!k) return "";
   const q = esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
   const step = (n: number, done: boolean, title: string, body: string) => '<li class="' + (done ? "done" : "") + '"><span class="dot">' + (done ? ICON.ok : n) + "</span><div><b>" + title + "</b>" + body + "</div></li>";
-  const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.ticker) + "</span>, opened at " + Math.round(dev.seed / 100) + "¢. " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's mid price.</p>";
+  const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.ticker) + "</span>, opened at Kalshi's mid, " + Math.round(dev.seed / 100) + "¢ (Kalshi's ask is what you would pay there). " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's mid price.</p>";
   const s2 = dev.wallet ? '<p>A test wallet in this browser ' + ext(solscan("account", dev.wallet), '<span class="mono">' + dev.wallet.slice(0, 4) + "…" + dev.wallet.slice(-4) + "</span>") + (dev.usdc != null ? " holds " + dev.usdc.toFixed(2) + " mUSDC (test money)." : "") + "</p>" : "<p>No extension, no seed phrase: a devnet wallet is made here and funded with test mUSDC.</p>";
   const held = dev.pos.yes || dev.pos.no ? '<p class="held">You hold ' + [dev.pos.yes ? dev.pos.yes.toFixed(2) + " YES" : "", dev.pos.no ? dev.pos.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ") + ".</p>" : "";
   const yesNow = dev.price != null ? (k.buy === "yes" ? dev.price : 1 - dev.price) : null;
@@ -385,7 +390,7 @@ async function renderMarkets() {
     const kal = k ? (k.result ? "Kalshi " + esc(k.result.toUpperCase()) + (k.settle ? " at " + strikeTxt(k.settle) : "") : "Kalshi pending") : "";
     return "<tr><td><span class=\"q\">" + esc(m.question) + '</span><span class="mono small">' + ext("https://kalshi.com/markets/" + String(m.ticker).split("-")[0].toLowerCase(), esc(m.ticker)) + "</span></td><td>" + Math.round(m.initialPriceBps / 100) + "¢</td><td>" + status + '<span class="small muted">' + kal + "</span></td><td>" + ext(solscan("account", m.pda), "market") + "</td></tr>";
   };
-  root.innerHTML = shell('<section class="wrap"><h1>Every contract, end to end on Solana</h1><p class="lede">Each row is a real Kalshi “price at 5 pm ET” contract, opened as a pm-AMM market on Solana devnet at Kalshi\'s price, then resolved on-chain to Kalshi\'s official result.</p>' +
+  root.innerHTML = shell('<section class="wrap"><h1>Every contract, end to end on Solana</h1><p class="lede">Each row is a real Kalshi “price at 5 pm ET” contract, opened as a pm-AMM market on Solana devnet at Kalshi\'s mid price (halfway between bid and ask), then resolved on-chain to Kalshi\'s official result.</p>' +
     (err ? '<div class="note bad">' + esc(err) + "</div>" : "") +
     (ms.length ? '<p class="tally"><b>' + ms.length + "</b> markets · <b>" + done.length + "</b> resolved · <b>" + match + "</b> of " + done.length + " match Kalshi</p><div id=\"mine\"></div>" : err ? "" : '<div class="note">No markets yet. <a href="/" data-nav>Open one from the Trade page</a>.</div>') +
     (ms.length ? '<div class="scroll"><table class="mk"><thead><tr><th>Contract</th><th>Opened at</th><th>Result</th><th></th></tr></thead><tbody>' + ms.map(row).join("") + "</tbody></table></div>" : "") +
@@ -477,7 +482,7 @@ function proofHtml() {
     '<p class="verdict">' + esc(lo.verdict) + "</p>" +
     "<h2>What we tried that did not hold up</h2><ul class=\"plain\"><li>A “95% worst move before 5 pm” band: " + wm.improvement_pct + "% lower loss than 30-day history on " + wm.windows.toLocaleString("en-US") + " windows in " + esc(wm.period) + ", not significant, and the band was crossed " + (wm.breach_app * 100).toFixed(1) + "% of the time instead of 5%. Not shown in the app.</li>" +
     "<li>Volatility-scaled “safe leverage”: " + (n.safe_leverage.liq_rate_vol_scaled * 100).toFixed(2) + "% liquidations vs " + (n.safe_leverage.liq_rate_fixed_10x * 100).toFixed(2) + "% at a fixed 10× in " + esc(n.safe_leverage.period) + ", not significant.</li>" +
-    "<li>Beating Kalshi's own prices (realised volatility, calibration, a second venue): ties on every test. That is why the contract is opened at Kalshi's price.</li>" +
+    "<li>Beating Kalshi's own prices (realised volatility, calibration, a second venue): ties on every test. That is why the contract is opened at Kalshi's mid price.</li>" +
     "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(fmtRange(rb.period)) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this. <a href=\"/wall\" data-nav>See all " + rb.all.liquidated + " liquidations</a></li></ul>" +
     '<h2>Data</h2><ul class="plain"><li>Prices: Coinbase Exchange 1-minute candles. Contracts and results: Kalshi public API (KXSOLD, KXBTCD, KXETHD).</li><li>Labels are what the real price did, not ours. Assumptions: 0.5% maintenance margin, no fees or funding.</li><li>Reproduce: <span class="mono">python3 data/evaluate_baserate.py; python3 data/stats_card.py; python3 data/evaluate_recal.py; python3 scripts/numbers.py</span></li></ul></section>';
 }
