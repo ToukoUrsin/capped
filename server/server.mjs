@@ -59,6 +59,8 @@ async function mirror(asset, ticker) {
   if (existing) return { ...existing, reused: true };
   if (!m.quoted) throw Object.assign(new Error("Kalshi has no two-sided quote on that contract right now, so there is no price to open at"), { status: 400 });
   if (creating.has(ticker)) return creating.get(ticker);
+  const bb = await pm.builderBalances().catch(() => null);
+  if (bb && (bb.sol < 0.03 || bb.usdc < 55)) throw Object.assign(new Error("The demo's devnet wallet is low on test funds right now, so it cannot open a new market for this strike. Markets already open are listed on the On Solana page."), { status: 503 });
   const name = `${ticker}|${shortQ(asset, m.strike)}`;
   const p = pm.createMarket({ name, endTs: Date.parse(lad.event.closes) / 1000, priceBps: m.mid * 10000 })
     .then((r) => { forget("devnet"); return { ...r, name, initialPriceBps: Math.max(100, Math.min(9900, Math.round(m.mid * 10000))), endTs: Date.parse(lad.event.closes) / 1000, resolved: false, winner: null, price: m.mid, reused: false }; })
@@ -113,6 +115,8 @@ async function fundVisitor(wallet, ip) {
   if (Date.now() - last < 3600000) throw Object.assign(new Error("this test wallet was topped up in the last hour"), { status: 429 });
   const b = await pm.balancesOf(wallet);
   if (b.usdc >= 10 && b.sol >= 0.003) return { funded: false, reason: "already has test funds", balances: b };
+  const bb = await pm.builderBalances().catch(() => null);
+  if (bb && (bb.sol < 0.02 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's own wallet are both out of test funds right now. Try again in an hour."), { status: 503 });
   fundLog.set(key, Date.now());
   const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.01 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
   return { funded: true, signature: sig, balances: await pm.balancesOf(wallet) };

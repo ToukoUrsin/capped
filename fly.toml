@@ -21,7 +21,7 @@ primary_region = "arn"
   grace_period = "5s"
   interval = "30s"
   method = "GET"
-  path = "/api/numbers"
+  path = "/api/health"
   timeout = "3s"
 
 [[vm]]

@@ -96,7 +96,8 @@ function hoursLeft(c: Card) { return c.ladder.event ? Math.max(0, (Date.parse(c.
 function countdown(h: number) { const hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return hh ? hh + " h " + mm + " min" : mm + " min"; }
 
 function chart(c: Card, liq: number, strike: number | null) {
-  const W = 720, H = 260, L = 8, R = 64, T = 16, B = 26;
+  const narrow = root.clientWidth < 600;
+  const W = narrow ? 380 : 720, H = narrow ? 230 : 260, L = 6, R = narrow ? 56 : 64, T = 14, B = 26;
   const pts = c.path, t0 = pts[0][0], tNow = pts[pts.length - 1][0];
   const tEnd = c.ladder.event ? Date.parse(c.ladder.event.closes) / 1000 : tNow;
   const t1 = Math.max(tNow + 1800, tEnd);
@@ -106,7 +107,7 @@ function chart(c: Card, liq: number, strike: number | null) {
   const line = pts.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ");
   const last = pts[pts.length - 1];
   const hrs = (t1 - t0) / 3600;
-  const ticks = [0, 6, 12, 18].map((h) => t0 + h * 3600).filter((t) => t < tNow - 3600).map((t) => '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle">' + new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" }) + "</text>").join("");
+  const ticks = (narrow ? [0, 8, 16] : [0, 6, 12, 18]).map((h) => t0 + h * 3600).filter((t) => t < tNow - 3600).map((t) => '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="middle">' + new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" }) + "</text>").join("");
   const fut = '<rect x="' + X(tNow) + '" y="' + T + '" width="' + (X(t1) - X(tNow)) + '" height="' + (H - T - B) + '" class="fut"/>';
   const end = c.ladder.event ? '<line x1="' + X(tEnd) + '" x2="' + X(tEnd) + '" y1="' + T + '" y2="' + (H - B) + '" class="five"/><text x="' + X(tEnd) + '" y="' + (H - 8) + '" text-anchor="middle" class="fivel">5 pm ET</text>' : "";
   const lab = (y: number, txt: string, cls: string) => '<text x="' + (W - R + 6) + '" y="' + (y + 4) + '" class="' + cls + '">' + txt + "</text>";
@@ -318,7 +319,7 @@ function proofHtml() {
   const grid = [0, 0.1, 0.2, 0.3, 0.4, 0.5].map((p) => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(p) + '" y2="' + Y(p) + '" class="g"/><text x="' + (L - 6) + '" y="' + (Y(p) + 4) + '" text-anchor="end">' + Math.round(p * 100) + '%</text><text x="' + X(p) + '" y="' + (H - 18) + '" text-anchor="middle">' + Math.round(p * 100) + "%</text>").join("");
   const dots = cal.buckets.map((b: any) => '<circle cx="' + X(b.said) + '" cy="' + Y(b.happened) + '" r="' + Math.max(4, Math.min(11, Math.sqrt(b.n) / 8)) + '" class="dot"><title>' + b.n + " windows: said " + (b.said * 100).toFixed(1) + "%, happened " + (b.happened * 100).toFixed(1) + "%</title></circle>").join("");
   const calSvg = '<figure class="chart sq"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Calibration of liquidation odds">' + grid + '<line x1="' + X(0) + '" y1="' + Y(0) + '" x2="' + X(mx) + '" y2="' + Y(mx) + '" class="diag"/>' + dots + '<text x="' + (L + W - R) / 2 + '" y="' + (H - 2) + '" text-anchor="middle">what the card said</text></svg><figcaption>Dots: how often liquidation really happened. Dashed line: perfect.</figcaption></figure>';
-  const calRows = cal.buckets.map((b: any) => "<tr><td>" + Math.round(b.lo * 100) + "–" + Math.round(b.hi * 100) + "%</td><td>" + b.n.toLocaleString("en-US") + "</td><td>" + (b.said * 100).toFixed(1) + "%</td><td><b>" + (b.happened * 100).toFixed(1) + "%</b></td></tr>").join("");
+  const calRows = cal.buckets.map((b: any) => "<tr><td>" + Math.round(b.lo * 100) + "–" + Math.round(b.hi * 100) + "%</td><td>" + b.n.toLocaleString("en-US") + "</td><td>" + (b.said * 100).toFixed(b.said < 0.01 ? 2 : 1) + "%</td><td><b>" + (b.happened * 100).toFixed(b.happened < 0.01 ? 2 : 1) + "%</b></td></tr>").join("");
   const tRows = lo.tests.map((t: any) => "<tr><td>" + esc(t.period) + "</td><td>" + t.windows.toLocaleString("en-US") + "</td><td>" + t.brier_app.toFixed(5) + "</td><td>" + t.brier_base_rate.toFixed(5) + "</td><td>" + (t.brier_kalshi_implied != null ? t.brier_kalshi_implied.toFixed(5) : "–") + "</td><td>" + t.ci_app_minus_base_rate[0].toFixed(5) + " to " + t.ci_app_minus_base_rate[1].toFixed(5) + "</td></tr>").join("");
   const oc = n.onchain;
   const ocHtml = oc ? '<p class="lede"><b>' + oc.markets + "</b> real Kalshi contracts opened on Solana devnet, <b>" + oc.resolved + "</b> resolved on-chain, <b>" + oc.matches + "</b> of " + oc.resolved + " the same as Kalshi's official result; " + oc.transactions + " transactions in total. " + '<a href="/markets" data-nav>See every one</a></p>' : "";

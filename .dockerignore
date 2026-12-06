@@ -1,6 +1,8 @@
 node_modules
-web/node_modules
 web/dist
 data
 .git
+video/*.mp4
+!video/capped.mp4
+scripts
 *.log
