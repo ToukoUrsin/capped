@@ -45,7 +45,7 @@ function build() {
   const tabs = data.map((x, i) => '<button role="tab" aria-selected="' + (i === cur) + '" data-rp="' + i + '">' + ET(x.end, { month: "short", day: "numeric" }) + "</button>").join("");
   el.innerHTML =
     '<div class="rp-head"><p class="eyebrow">A real day, replayed · ' + day(r.end) + '</p><div class="rp-tabs" role="tablist" aria-label="Pick a day">' + tabs + "</div></div>" +
-    '<h2 class="rp-title">' + r.leverage + "× " + r.side + " " + r.asset + " at " + $(r.entry) + ", " + tm(r.start) + ' ET. <span class="risk">Liquidated at ' + tm(r.liquidated_at) + '.</span> At 5\u00a0pm ' + r.asset + " was " + $(r.close_5pm_coinbase) + ".</h2>" +
+    '<h2 class="rp-title">' + r.leverage + "× " + r.side + " " + r.asset + " at " + $(r.entry) + ", " + tm(r.start) + ' ET. <span class="risk">Liquidated at ' + tm(r.liquidated_at) + '.</span> <span class="rp-end">At 5\u00a0pm ' + r.asset + " was " + $(r.close_5pm_coinbase) + ".</span></h2>" +
     '<figure class="chart rp-chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + r.asset + " price from " + tm(r.start) + " to 5 pm ET on " + day(r.end) + '">' + ticks +
     '<line x1="' + L + '" x2="' + (W - Rm) + '" y1="' + Y(r.liq) + '" y2="' + Y(r.liq) + '" class="liq"/>' + lab(Y(r.liq), $(r.liq), "liql") +
     '<line x1="' + L + '" x2="' + (W - Rm) + '" y1="' + Y(r.contract.strike) + '" y2="' + Y(r.contract.strike) + '" class="cap"/>' + lab(Y(r.contract.strike), $(r.contract.strike), "capl") +
@@ -66,6 +66,7 @@ function build() {
 let poll = 0;
 function watch() {
   if (!el) return;
+  if (document.documentElement.classList.contains("film")) { hideLine(); addEventListener("keydown", (e) => { if (e.key === "g") play(true); }, { once: true }); return; }
   if (reduced() || document.visibilityState !== "visible") { finish(); return; }
   hideLine();
   clearInterval(poll);

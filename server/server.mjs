@@ -170,9 +170,13 @@ const server = http.createServer(async (req, res) => {
     }
     let p = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
     if (!p.startsWith(DIST)) return send(res, 403, "forbidden", "text/plain");
-    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
+    let status = 200;
+    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) {
+      if (!["/", "/markets", "/proof", "/wall"].includes(url.pathname.replace(/\/+$/, "") || "/")) status = 404;
+      p = path.join(DIST, "index.html");
+    }
     const ext = path.extname(p);
-    res.writeHead(200, { "content-type": MIME[ext] || "application/octet-stream", "cache-control": p.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
+    res.writeHead(status, { "content-type": MIME[ext] || "application/octet-stream", "cache-control": p.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
     fs.createReadStream(p).pipe(res);
   } catch (e) {
     console.error(req.url, e.message);

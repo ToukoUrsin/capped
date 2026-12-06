@@ -37,10 +37,14 @@ const st = {
   numbers: null as any,
 };
 const save = () => { localStorage.setItem("cap-asset", st.asset); localStorage.setItem("cap-side", st.side); localStorage.setItem("cap-lev", String(st.lev)); localStorage.setItem("cap-stake", String(st.stake)); };
+let stakeDraft: string | null = null, stakeMsg = "";
 const route = () => location.pathname.replace(/\/+$/, "") || "/";
+// ?film=replay|wall: full-frame layouts used only to film the demo (same data, no header).
+const FILM = new URLSearchParams(location.search).get("film") || "";
 
 export function mount(el: HTMLElement) {
   root = el;
+  if (FILM) document.documentElement.classList.add("film", "film-" + FILM.replace(/[^a-z]/g, ""));
   addEventListener("popstate", () => { st.sheet = location.hash === "#solana"; render(); });
   document.addEventListener("click", (e) => {
     const a = (e.target as HTMLElement).closest("a[data-nav]") as HTMLAnchorElement | null;
@@ -81,6 +85,7 @@ function render() {
   if (r === "/proof") { root.innerHTML = shell(proofHtml()); return; }
   if (r === "/wall") { root.innerHTML = shell('<section class="wrap wide"><h1 class="wall-h">Loading…</h1></section>'); renderWall(); return; }
   if (r === "/markets") { root.innerHTML = shell('<section class="wrap"><h1>On Solana</h1><p class="muted">Reading devnet…</p></section>'); renderMarkets(); return; }
+  if (r !== "/") { document.title = "Not found · Capped"; root.innerHTML = shell('<section class="wrap"><h1>No page here</h1><p class="muted">Nothing lives at ' + esc(r) + '.</p><p><a href="/" data-nav>Go to the trade card</a></p></section>'); return; }
   renderTrade();
 }
 
@@ -124,11 +129,12 @@ function chart(c: Card, liq: number, strike: number | null) {
 
 function renderTrade() {
   if (route() !== "/") return;
+  if (FILM === "replay") { if (!root.querySelector(".replay")) { root.innerHTML = '<main><section class="wrap"><div id="replay-host"></div></section></main>'; mountReplay(root.querySelector("#replay-host")); } return; }
   const c = st.card && st.card.asset === st.asset ? st.card : null;
   const seg = (name: string, opts: (string | number)[], cur: string | number, lab = (o: any) => String(o)) =>
     '<span class="seg" role="radiogroup" aria-label="' + name + '">' + opts.map((o) => '<button role="radio" aria-checked="' + (o === cur) + '" data-' + name + '="' + o + '">' + lab(o) + "</button>").join("") + "</span>";
   const ask = '<div class="ask"><p class="sentence">' + seg("side", ["long", "short"], st.side, (o) => (o === "long" ? "Long" : "Short")) + seg("asset", [...ASSETS], st.asset) + '<span class="w">at</span>' + seg("lev", LEVS, st.lev, (o) => o + "×") +
-    '<span class="nb"><span class="w">with</span><label class="stake"><span>$</span><input inputmode="numeric" aria-label="Margin in dollars" value="' + st.stake + '" data-stake maxlength="7"></label><span class="w">until 5 pm ET</span></span></p></div>';
+    '<span class="nb"><span class="w">with</span><label class="stake"><span>$</span><input inputmode="numeric" aria-label="Margin in dollars" value="' + esc(stakeDraft ?? String(st.stake)) + '" data-stake maxlength="12"' + (stakeMsg ? ' aria-invalid="true" aria-describedby="stake-msg"' : "") + '></label><span class="w">until 5 pm ET</span></span></p>' + (stakeMsg ? '<p class="stake-msg" id="stake-msg" role="status">' + esc(stakeMsg) + "</p>" : "") + "</div>";
   let body = "";
   if (st.err && !c) body = '<div class="note bad">Live prices did not load: ' + esc(st.err) + '. <button class="link" data-retry>Try again</button></div>';
   else if (!c) body = '<div class="skel chart-skel"></div><div class="tickets"><div class="skel"></div><div class="skel"></div></div>';
@@ -189,8 +195,18 @@ function bindTrade(c: Card | null) {
   root.querySelector<HTMLButtonElement>("[data-solana]")?.addEventListener("click", () => openSheet());
   const inp = root.querySelector<HTMLInputElement>("[data-stake]");
   if (inp) {
-    const commit = () => { const v = Math.round(Number(inp.value.replace(/[^0-9.]/g, ""))); st.stake = v >= 1 && v <= 1000000 ? v : st.stake; save(); renderTrade(); };
-    inp.addEventListener("change", commit);
+    // Live: numbers follow every keystroke; a bad value is named, never silently changed.
+    inp.addEventListener("input", () => {
+      const raw = inp.value, t = raw.trim().replace(/^\$/, "").replace(/,/g, "");
+      let msg = "";
+      if (t === "") msg = "Type a margin in dollars.";
+      else if (!/^\d+(\.\d+)?$/.test(t)) msg = "Numbers only, like 250.";
+      else { const v = Math.round(Number(t)); if (v < 1) msg = "The margin is at least $1."; else if (v > 1000000) msg = "The margin is at most $1,000,000."; else { st.stake = v; save(); } }
+      stakeDraft = raw; stakeMsg = msg ? msg + " Still showing $" + st.stake.toLocaleString("en-US") + "." : "";
+      const pos = inp.selectionStart; renderTrade();
+      const n = root.querySelector<HTMLInputElement>("[data-stake]"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
+    });
+    inp.addEventListener("blur", () => { if (stakeDraft == null) return; const bad = !!stakeMsg; stakeDraft = null; stakeMsg = ""; if (bad) renderTrade(); else inp.value = String(st.stake); });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   }
   if (st.sheet && c) bindSheet(c);
@@ -324,6 +340,19 @@ async function renderWall() {
   if (route() !== "/wall") return;
   const n = st.numbers?.wall;
   const right = ts.filter((t) => t.right).length;
+  if (FILM === "wall" && ts.length) {
+    root.innerHTML = '<main><section class="wrap wide"><h1 class="wall-h"><span class="risk" data-count>0</span> test positions liquidated before 5\u00a0pm ET <span class="muted">of ' + (n ? n.positions_tested.toLocaleString("en-US") : "") + '</span><span class="wall-right"> · <b class="safe">' + right + '</b> were right at 5\u00a0pm</span></h1>' + wallHtml(ts) + "</section></main>";
+    const c = root.querySelector<HTMLElement>("[data-count]")!, N = ts.length, wall = root.querySelector(".wall")!;
+    wall.classList.add("hold");
+    addEventListener("keydown", (e) => {
+      if (e.key !== "g") return;
+      wall.classList.remove("hold");
+      const t0 = performance.now();
+      const tick = (now: number) => { const k = Math.max(0, Math.min(N, Math.floor((now - t0 - 600) / 24) + 1)); c.textContent = String(k); if (k < N) requestAnimationFrame(tick); else setTimeout(() => wall.classList.add("lit"), 900); };
+      requestAnimationFrame(tick);
+    }, { once: true });
+    return;
+  }
   root.innerHTML = shell('<section class="wrap wide"><p class="eyebrow">Real prices · ' + (n ? fmtRange(n.period) : "Jun–Dec 2026") + '</p><h1 class="wall-h"><span class="risk">' + ts.length + "</span> test positions liquidated before 5\u00a0pm ET" + (n ? ' <span class="muted">of ' + n.positions_tested.toLocaleString("en-US") + "</span>" : "") + "</h1>" +
     '<p class="lede">Each tile is one position from the liquidation check: a real day, the real Coinbase price path from when it opened to 5\u00a0pm ET, the dashed liquidation price and the minute it was hit. <b class="safe">' + right + "</b> of them (outlined) ended on the trader's side at 5\u00a0pm anyway. Test positions on real prices, not real traders.</p>" +
     (ts.length ? wallHtml(ts) : '<div class="note bad">The wall did not load.</div>') + '<p class="fine">Data: scripts/wall.py on the stage-3 windows. <a href="/proof" data-nav>Proof</a></p></section>');
