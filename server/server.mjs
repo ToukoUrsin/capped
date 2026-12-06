@@ -96,6 +96,10 @@ async function keeper() {
       const mine = (await devnetMarkets()).filter((d) => tickerOf(d).startsWith(lad.event.ticker + "-"));
       if (mine.length) continue; // one keeper market per asset per day; visitors can open more
       opened.push(await mirror(asset, atm.ticker));
+      forget("devnet");
+      // Devnet SOL is scarce (public faucets are capped): when the wallet is low, SOL's market comes first and one a day is enough.
+      const bb = await pm.builderBalances().catch(() => null);
+      if (bb && bb.sol < 0.09) break;
     } catch (e) { opened.push({ asset, error: e.message }); }
   }
   // Keep every open pool within ~2¢ of Kalshi's mid.
