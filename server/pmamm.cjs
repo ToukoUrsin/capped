@@ -73,7 +73,7 @@ async function resolveTx(pda, endTs) {
   for (const s of sigs) {
     const tx = await conn.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 });
     const keys = tx?.transaction?.message?.staticAccountKeys || tx?.transaction?.message?.accountKeys || [];
-    if (keys[0] && keys[0].toBase58() === builder().toBase58()) { txCache.set(pda, s.signature); return s.signature; }
+    if (keys[0] && keys[0].toBase58() === builder().toBase58()) { const v = { sig: s.signature, time: s.blockTime || null }; txCache.set(pda, v); return v; }
   }
   return null;
 }

@@ -291,15 +291,19 @@ function bindSheet(_c: Card) {
 }
 
 // ------------------------------------------------------------------ markets
+let mkTimer = 0;
 async function renderMarkets() {
   let j: any = null, err = "";
   try { const r = await fetch("/api/markets"); j = await r.json(); if (!r.ok) throw new Error(j.error); } catch (e) { err = (e as Error).message || "devnet did not answer"; }
   if (route() !== "/markets") return;
   const ms = (j?.markets || []) as any[];
+  clearTimeout(mkTimer);
+  if (ms.some((m) => !m.resolved && m.endTs < Date.now() / 1000)) mkTimer = window.setTimeout(() => { if (route() === "/markets" && document.visibilityState === "visible") renderMarkets(); }, 15000);
   const now = Date.now() / 1000;
   const done = ms.filter((m) => m.resolved), match = done.filter((m) => m.matchesKalshi).length;
   const row = (m: any) => {
-    const status = m.resolved ? '<b class="' + (m.matchesKalshi ? "up" : "dn") + '">' + esc(String(m.winner).toUpperCase()) + "</b>" + (m.resolveSig ? " " + ext(solscan("tx", m.resolveSig), "tx") : "") : m.endTs < now ? "waiting for Kalshi" : "open, YES " + cents(m.price);
+    const after = m.resolvedAt ? Math.max(0, m.resolvedAt - m.endTs) : null;
+    const status = m.resolved ? '<b class="' + (m.matchesKalshi ? "up" : "dn") + '">' + esc(String(m.winner).toUpperCase()) + "</b>" + (m.resolveSig ? " " + ext(solscan("tx", m.resolveSig), "tx") : "") + (after != null ? '<span class="small muted">on Solana ' + (after < 3600 ? Math.round(after / 60) + " min" : (after / 3600).toFixed(1) + " h") + " after 5\u00a0pm</span>" : "") : m.endTs < now ? '<span class="waiting"><span class="spin"></span>5\u00a0pm passed: waiting for Kalshi\'s official result</span>' : "open, YES " + cents(m.price);
     const k = m.kalshi;
     const kal = k ? (k.result ? "Kalshi " + esc(k.result.toUpperCase()) + (k.settle ? " at " + strikeTxt(k.settle) : "") : "Kalshi pending") : "";
     return "<tr><td><span class=\"q\">" + esc(m.question) + '</span><span class="mono small">' + ext("https://kalshi.com/markets/" + String(m.ticker).split("-")[0].toLowerCase(), esc(m.ticker)) + "</span></td><td>" + Math.round(m.initialPriceBps / 100) + "¢</td><td>" + status + '<span class="small muted">' + kal + "</span></td><td>" + ext(solscan("account", m.pda), "market") + "</td></tr>";

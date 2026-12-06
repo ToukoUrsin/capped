@@ -155,3 +155,5 @@ table.t,table.mk{border-collapse:collapse;width:100%;background:var(--card);bord
 @keyframes wd-pop{0%{r:0}60%{r:5}100%{r:3.2}}
 .safe{color:var(--safe)}
 @media (max-width:720px){.wall{grid-template-columns:repeat(3,1fr);gap:4px}.wt figcaption{font-size:9px}}
+
+.waiting{display:inline-flex;gap:6px;align-items:center;color:var(--ink2)}

@@ -101,7 +101,7 @@ async function marketsView() {
         asset ? coinbaseAt(asset, m.endTs).catch(() => null) : null,
         m.resolved ? cached("rtx:" + m.pda, 3600000, () => pm.resolveTx(m.pda, m.endTs)).catch(() => null) : null,
       ]);
-      Object.assign(out, { kalshi: k, coinbase5pm: cb, resolveSig: rtx, matchesKalshi: m.resolved && k?.result ? m.winner === k.result : null });
+      Object.assign(out, { kalshi: k, coinbase5pm: cb, resolveSig: rtx?.sig || null, resolvedAt: rtx?.time || null, matchesKalshi: m.resolved && k?.result ? m.winner === k.result : null });
     }
     return out;
   }));
