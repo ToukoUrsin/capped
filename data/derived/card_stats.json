@@ -1,0 +1,151 @@
+{
+ "right_but_liquidated": {
+  "period": "2026-06-01..2026-12-05",
+  "days": 187,
+  "all": {
+   "windows": 14480,
+   "liquidated": 176,
+   "liquidated_but_right_at_5pm": 8
+  },
+  "L3": {
+   "windows": 3620,
+   "liquidated": 0,
+   "liquidated_but_right_at_5pm": 0
+  },
+  "L5": {
+   "windows": 3620,
+   "liquidated": 0,
+   "liquidated_but_right_at_5pm": 0
+  },
+  "L10": {
+   "windows": 3620,
+   "liquidated": 17,
+   "liquidated_but_right_at_5pm": 0
+  },
+  "L20": {
+   "windows": 3620,
+   "liquidated": 159,
+   "liquidated_but_right_at_5pm": 8
+  },
+  "SOL": {
+   "windows": 5336,
+   "liquidated": 79,
+   "liquidated_but_right_at_5pm": 5
+  },
+  "BTC": {
+   "windows": 6688,
+   "liquidated": 41,
+   "liquidated_but_right_at_5pm": 2
+  },
+  "ETH": {
+   "windows": 2456,
+   "liquidated": 56,
+   "liquidated_but_right_at_5pm": 1
+  },
+  "sol_examples": [
+   {
+    "day": "2026-10-02",
+    "event": "KXSOLD-26OCT0217",
+    "h": 24,
+    "L": 20,
+    "side": "short",
+    "S": 118.08,
+    "B": 123.39360000000002,
+    "S_T": 117.86,
+    "settle": 117.8255
+   },
+   {
+    "day": "2026-11-21",
+    "event": "KXSOLD-26NOV2117",
+    "h": 24,
+    "L": 20,
+    "side": "long",
+    "S": 68.89,
+    "B": 65.78995,
+    "S_T": 70.23,
+    "settle": 70.288
+   },
+   {
+    "day": "2026-11-23",
+    "event": "KXSOLD-26NOV2317",
+    "h": 12,
+    "L": 20,
+    "side": "short",
+    "S": 72.4,
+    "B": 75.65800000000002,
+    "S_T": 72.28,
+    "settle": 72.3537
+   },
+   {
+    "day": "2026-11-25",
+    "event": "KXSOLD-26NOV2517",
+    "h": 24,
+    "L": 20,
+    "side": "long",
+    "S": 69.36,
+    "B": 66.2388,
+    "S_T": 70.45,
+    "settle": 70.5807
+   },
+   {
+    "day": "2026-12-05",
+    "event": "KXSOLD-26DEC0517",
+    "h": 12,
+    "L": 20,
+    "side": "long",
+    "S": 56.56,
+    "B": 54.0148,
+    "S_T": 57.22,
+    "settle": 57.1137
+   }
+  ]
+ },
+ "calibration": {
+  "period": "2026-01-02..2026-12-05",
+  "n": 31280,
+  "buckets": [
+   {
+    "lo": 0,
+    "hi": 0.01,
+    "n": 27995,
+    "said": 0.0002551419042781634,
+    "happened": 0.0024647258439006964,
+    "liquidations": 69
+   },
+   {
+    "lo": 0.01,
+    "hi": 0.05,
+    "n": 1448,
+    "said": 0.025705894365609074,
+    "happened": 0.04765193370165746,
+    "liquidations": 69
+   },
+   {
+    "lo": 0.05,
+    "hi": 0.15,
+    "n": 1040,
+    "said": 0.09196349843251063,
+    "happened": 0.1,
+    "liquidations": 104
+   },
+   {
+    "lo": 0.15,
+    "hi": 0.35,
+    "n": 634,
+    "said": 0.22787017442676102,
+    "happened": 0.15772870662460567,
+    "liquidations": 100
+   },
+   {
+    "lo": 0.35,
+    "hi": 1,
+    "n": 163,
+    "said": 0.4535881456625172,
+    "happened": 0.4049079754601227,
+    "liquidations": 66
+   }
+  ],
+  "said_total": 358.411429351037,
+  "happened_total": 408
+ }
+}

@@ -1,0 +1,221 @@
+{
+ "generated_from": "scripts/numbers.py on data/derived/*.json and data/onchain.json",
+ "assumptions": {
+  "maintenance_margin": 0.005,
+  "fees_funding_in_perp": false,
+  "horizons_h": [
+   24,
+   12,
+   6,
+   3,
+   1
+  ],
+  "leverages_tested": [
+   3,
+   5,
+   10,
+   20
+  ]
+ },
+ "liquidation_odds": {
+  "method": "chance the price touches your liquidation price before 5 pm ET: barrier formula, zero drift, volatility = last 24 h of 1-minute Coinbase prices",
+  "baseline": "trailing 30-day base rate of liquidations for the same asset, leverage, side and horizon",
+  "tests": [
+   {
+    "period": "Jun-Sep 2026",
+    "windows": 8088,
+    "days": 109,
+    "liquidated_share": 0.0078,
+    "brier_app": 0.00731,
+    "brier_base_rate": 0.0081,
+    "brier_kalshi_implied": 0.00748,
+    "ci_app_minus_base_rate": [
+     -0.00154,
+     5e-05
+    ],
+    "ci_app_minus_kalshi": [
+     -0.00063,
+     0.00036
+    ]
+   },
+   {
+    "period": "Oct-Dec 2026",
+    "windows": 4776,
+    "days": 58,
+    "liquidated_share": 0.0182,
+    "brier_app": 0.01583,
+    "brier_base_rate": 0.01645,
+    "brier_kalshi_implied": 0.01702,
+    "ci_app_minus_base_rate": [
+     -0.00194,
+     0.00067
+    ],
+    "ci_app_minus_kalshi": [
+     -0.00246,
+     4e-05
+    ]
+   },
+   {
+    "period": "Jan-May 2026",
+    "windows": 16800,
+    "days": 140,
+    "liquidated_share": 0.0138,
+    "brier_app": 0.01179,
+    "brier_base_rate": 0.01247,
+    "brier_kalshi_implied": null,
+    "ci_app_minus_base_rate": [
+     -0.00182,
+     0.00021
+    ],
+    "ci_app_minus_kalshi": null
+   }
+  ],
+  "verdict": "The app's odds scored better than the base rate in all three periods, but no 95% interval excludes zero: not a proven improvement. Against odds implied by Kalshi's own ladder: a tie.",
+  "calibration": {
+   "period": "2026-01-02..2026-12-05",
+   "windows": 31280,
+   "said_total": 358.4,
+   "happened_total": 408,
+   "buckets": [
+    {
+     "lo": 0,
+     "hi": 0.01,
+     "n": 27995,
+     "said": 0.0003,
+     "happened": 0.0025
+    },
+    {
+     "lo": 0.01,
+     "hi": 0.05,
+     "n": 1448,
+     "said": 0.0257,
+     "happened": 0.0477
+    },
+    {
+     "lo": 0.05,
+     "hi": 0.15,
+     "n": 1040,
+     "said": 0.092,
+     "happened": 0.1
+    },
+    {
+     "lo": 0.15,
+     "hi": 0.35,
+     "n": 634,
+     "said": 0.2279,
+     "happened": 0.1577
+    },
+    {
+     "lo": 0.35,
+     "hi": 1,
+     "n": 163,
+     "said": 0.4536,
+     "happened": 0.4049
+    }
+   ]
+  }
+ },
+ "worst_move": {
+  "period": "2024",
+  "windows": 10080,
+  "days": 336,
+  "pinball_app": 0.00237,
+  "pinball_history": 0.0025,
+  "improvement_pct": 5.3,
+  "ci_app_minus_history": [
+   -0.00028,
+   1.2e-05
+  ],
+  "breach_app": 0.0847,
+  "breach_history": 0.0654,
+  "verdict": "5.3% lower loss on average than 30-day history, not significant; the app's 95% bound was crossed 8.5% of the time, so it is not shown in the app."
+ },
+ "safe_leverage": {
+  "period": "2025",
+  "windows": 10920,
+  "liq_rate_vol_scaled": 0.0072,
+  "liq_rate_fixed_10x": 0.0092,
+  "ci": [
+   -0.0049,
+   0.0007
+  ],
+  "verdict": "fewer liquidations at the same average leverage, not significant"
+ },
+ "right_but_liquidated": {
+  "period": "2026-06-01..2026-12-05",
+  "days": 187,
+  "all": {
+   "windows": 14480,
+   "liquidated": 176,
+   "liquidated_but_right_at_5pm": 8
+  },
+  "L10": {
+   "windows": 3620,
+   "liquidated": 17,
+   "liquidated_but_right_at_5pm": 0
+  },
+  "L20": {
+   "windows": 3620,
+   "liquidated": 159,
+   "liquidated_but_right_at_5pm": 8
+  }
+ },
+ "right_but_liquidated_examples_sol": [
+  {
+   "day": "2026-10-02",
+   "event": "KXSOLD-26OCT0217",
+   "h": 24,
+   "L": 20,
+   "side": "short",
+   "S": 118.08,
+   "B": 123.39360000000002,
+   "S_T": 117.86,
+   "settle": 117.8255
+  },
+  {
+   "day": "2026-11-21",
+   "event": "KXSOLD-26NOV2117",
+   "h": 24,
+   "L": 20,
+   "side": "long",
+   "S": 68.89,
+   "B": 65.78995,
+   "S_T": 70.23,
+   "settle": 70.288
+  },
+  {
+   "day": "2026-11-23",
+   "event": "KXSOLD-26NOV2317",
+   "h": 12,
+   "L": 20,
+   "side": "short",
+   "S": 72.4,
+   "B": 75.65800000000002,
+   "S_T": 72.28,
+   "settle": 72.3537
+  },
+  {
+   "day": "2026-11-25",
+   "event": "KXSOLD-26NOV2517",
+   "h": 24,
+   "L": 20,
+   "side": "long",
+   "S": 69.36,
+   "B": 66.2388,
+   "S_T": 70.45,
+   "settle": 70.5807
+  },
+  {
+   "day": "2026-12-05",
+   "event": "KXSOLD-26DEC0517",
+   "h": 12,
+   "L": 20,
+   "side": "long",
+   "S": 56.56,
+   "B": 54.0148,
+   "S_T": 57.22,
+   "settle": 57.1137
+  }
+ ],
+ "onchain": null
+}

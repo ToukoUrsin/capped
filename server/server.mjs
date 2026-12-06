@@ -1,0 +1,181 @@
+// Capped: live liquidation odds for a perp position + the same direction as a capped-loss contract.
+// The contract is a real Kalshi "price at 5 pm ET" market, mirrored as a pm-AMM market on Solana devnet
+// and resolved to Kalshi's official result.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { card, ladder, assetOf, kalshiMarket, coinbaseAt, cached, forget, SERIES } from "./card.mjs";
+
+const require = createRequire(import.meta.url);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "..");
+const DIST = path.join(ROOT, "web", "dist");
+const NUMBERS = JSON.parse(fs.readFileSync(path.join(ROOT, "numbers.json"), "utf8"));
+const KEEPER_TOKEN = process.env.KEEPER_TOKEN || "";
+let pm = null;
+try { pm = require("./pmamm.cjs"); } catch (e) { console.error("pm-AMM disabled:", e.message); }
+
+// Market name on-chain: "<KALSHI_TICKER>|<short question>" so anyone can audit the resolution against Kalshi.
+const tickerOf = (m) => m.name.split("|")[0];
+const assetOfTicker = (t) => Object.entries(SERIES).find(([, s]) => t.startsWith(s + "-"))?.[0] || null;
+const shortQ = (asset, strike) => `${asset} >= ${strike >= 1000 ? Math.round(strike).toLocaleString("en-US") : (Math.round(strike * 100) / 100)} at 5pm ET`;
+
+async function devnetMarkets() {
+  if (!pm) return [];
+  return cached("devnet", 20000, () => pm.listMarkets());
+}
+
+let resolving = null;
+async function resolveDue() {
+  if (!pm) return [];
+  if (resolving) return resolving;
+  resolving = (async () => {
+    const done = [];
+    const now = Date.now() / 1000;
+    for (const m of await pm.listMarkets()) {
+      if (m.resolved || m.endTs > now) continue;
+      const k = await kalshiMarket(tickerOf(m)).catch(() => null);
+      if (!k?.result) continue;
+      try {
+        const sig = await pm.resolveMarket(m.pda, k.result);
+        done.push({ pda: m.pda, ticker: k.ticker, result: k.result, signature: sig });
+      } catch (e) { console.error("resolve", m.pda, e.message); }
+    }
+    if (done.length) forget("devnet");
+    return done;
+  })().finally(() => { resolving = null; });
+  return resolving;
+}
+
+const creating = new Map();
+async function mirror(asset, ticker) {
+  const lad = await ladder(asset);
+  const m = lad.markets.find((x) => x.ticker === ticker);
+  if (!m) throw Object.assign(new Error("that Kalshi contract is not in today's 5 pm ET ladder"), { status: 400 });
+  const existing = (await devnetMarkets()).find((d) => tickerOf(d) === ticker);
+  if (existing) return { ...existing, reused: true };
+  if (!m.quoted) throw Object.assign(new Error("Kalshi has no two-sided quote on that contract right now, so there is no price to open at"), { status: 400 });
+  if (creating.has(ticker)) return creating.get(ticker);
+  const name = `${ticker}|${shortQ(asset, m.strike)}`;
+  const p = pm.createMarket({ name, endTs: Date.parse(lad.event.closes) / 1000, priceBps: m.mid * 10000 })
+    .then((r) => { forget("devnet"); return { ...r, name, initialPriceBps: Math.max(100, Math.min(9900, Math.round(m.mid * 10000))), endTs: Date.parse(lad.event.closes) / 1000, resolved: false, winner: null, price: m.mid, reused: false }; })
+    .finally(() => creating.delete(ticker));
+  creating.set(ticker, p);
+  return p;
+}
+
+/** Keeper: resolve what is due, and mirror today's at-the-money contract for each asset. Called hourly by a GitHub Actions cron. */
+async function keeper() {
+  const resolved = await resolveDue();
+  const opened = [];
+  for (const asset of Object.keys(SERIES)) {
+    try {
+      const c = await card(asset);
+      const lad = c.ladder;
+      if (!lad.event || Date.parse(lad.event.closes) / 1000 - Date.now() / 1000 < 1800) continue;
+      const q = lad.markets.filter((x) => x.quoted && x.mid >= 0.2 && x.mid <= 0.8);
+      if (!q.length) continue;
+      const atm = q.reduce((b, x) => (Math.abs(x.strike - c.spot) < Math.abs(b.strike - c.spot) ? x : b));
+      const mine = (await devnetMarkets()).filter((d) => tickerOf(d).startsWith(lad.event.ticker + "-"));
+      if (mine.length) continue; // one keeper market per asset per day; visitors can open more
+      opened.push(await mirror(asset, atm.ticker));
+    } catch (e) { opened.push({ asset, error: e.message }); }
+  }
+  return { resolved, opened, builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
+}
+
+async function marketsView() {
+  const ms = await devnetMarkets();
+  const now = Date.now() / 1000;
+  return Promise.all(ms.map(async (m) => {
+    const ticker = tickerOf(m), asset = assetOfTicker(ticker);
+    const out = { ...m, ticker, asset, question: m.name.split("|")[1] || m.name };
+    if (m.endTs <= now) {
+      const [k, cb, rtx] = await Promise.all([
+        kalshiMarket(ticker).catch(() => null),
+        asset ? coinbaseAt(asset, m.endTs).catch(() => null) : null,
+        m.resolved ? cached("rtx:" + m.pda, 3600000, () => pm.resolveTx(m.pda, m.endTs)).catch(() => null) : null,
+      ]);
+      Object.assign(out, { kalshi: k, coinbase5pm: cb, resolveSig: rtx, matchesKalshi: m.resolved && k?.result ? m.winner === k.result : null });
+    }
+    return out;
+  }));
+}
+
+const fundLog = new Map();
+async function fundVisitor(wallet, ip) {
+  if (!pm) throw new Error("devnet disabled");
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) throw Object.assign(new Error("not a Solana address"), { status: 400 });
+  const key = wallet + "|" + ip, last = fundLog.get(key) || 0;
+  if (Date.now() - last < 3600000) throw Object.assign(new Error("this test wallet was topped up in the last hour"), { status: 429 });
+  const b = await pm.balancesOf(wallet);
+  if (b.usdc >= 10 && b.sol >= 0.003) return { funded: false, reason: "already has test funds", balances: b };
+  fundLog.set(key, Date.now());
+  const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.01 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
+  return { funded: true, signature: sig, balances: await pm.balancesOf(wallet) };
+}
+
+function send(res, code, body, type = "application/json") {
+  res.writeHead(code, { "content-type": type, "cache-control": type === "application/json" ? "no-store" : "public, max-age=300" });
+  res.end(type === "application/json" ? JSON.stringify(body) : body);
+}
+async function readBody(req) {
+  let s = ""; for await (const c of req) { s += c; if (s.length > 10000) throw Object.assign(new Error("body too large"), { status: 413 }); }
+  try { return s ? JSON.parse(s) : {}; } catch { throw Object.assign(new Error("bad JSON"), { status: 400 }); }
+}
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json", ".mp4": "video/mp4", ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain" };
+const tokenOk = (t) => KEEPER_TOKEN && t && t.length === KEEPER_TOKEN.length && crypto.timingSafeEqual(Buffer.from(t), Buffer.from(KEEPER_TOKEN));
+
+function serveVideo(req, res, p) {
+  const st = fs.statSync(p), range = req.headers.range;
+  if (range) {
+    const [a, b] = range.replace("bytes=", "").split("-");
+    const start = Number(a) || 0, end = b ? Number(b) : st.size - 1;
+    res.writeHead(206, { "content-type": "video/mp4", "content-range": `bytes ${start}-${end}/${st.size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
+    return fs.createReadStream(p, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { "content-type": "video/mp4", "content-length": st.size, "accept-ranges": "bytes" });
+  fs.createReadStream(p).pipe(res);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  const ip = String(req.headers["fly-client-ip"] || req.socket.remoteAddress || "");
+  try {
+    if (url.pathname === "/api/card") return send(res, 200, await card(assetOf(url.searchParams.get("asset"))));
+    if (url.pathname === "/api/numbers") return send(res, 200, NUMBERS);
+    if (url.pathname === "/api/markets") { resolveDue().catch((e) => console.error("resolve", e.message)); return send(res, 200, { markets: await marketsView(), programId: pm?.PROGRAM_ID, usdcMint: pm?.USDC_MINT }); }
+    if (url.pathname === "/api/mirror" && req.method === "POST") {
+      if (!pm) throw new Error("devnet disabled");
+      const b = await readBody(req);
+      return send(res, 200, await mirror(assetOf(b.asset), String(b.ticker || "")));
+    }
+    if (url.pathname === "/api/fund" && req.method === "POST") { const b = await readBody(req); return send(res, 200, await fundVisitor(String(b.wallet || ""), ip)); }
+    if (url.pathname === "/api/keeper" && req.method === "POST") {
+      if (!tokenOk(String(req.headers["x-keeper-token"] || ""))) return send(res, 401, { error: "keeper token required" });
+      return send(res, 200, await keeper());
+    }
+    if (url.pathname === "/api/health") return send(res, 200, { ok: true });
+    if (url.pathname.startsWith("/api/")) return send(res, 404, { error: "not found" });
+    if (url.pathname === "/video" || url.pathname === "/video.mp4") {
+      const v = path.join(ROOT, "video", "capped.mp4");
+      if (fs.existsSync(v)) return serveVideo(req, res, v);
+    }
+    let p = path.normalize(path.join(DIST, decodeURIComponent(url.pathname)));
+    if (!p.startsWith(DIST)) return send(res, 403, "forbidden", "text/plain");
+    if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
+    const ext = path.extname(p);
+    res.writeHead(200, { "content-type": MIME[ext] || "application/octet-stream", "cache-control": p.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
+    fs.createReadStream(p).pipe(res);
+  } catch (e) {
+    console.error(req.url, e.message);
+    send(res, e.status || 502, { error: e.message });
+  }
+});
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  server.listen(Number(process.env.PORT || 8080), "0.0.0.0", () => console.log("listening", process.env.PORT || 8080));
+}

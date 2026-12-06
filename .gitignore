@@ -1,0 +1,13 @@
+node_modules
+web/dist
+data/raw
+data/raw_holdout
+data/raw_fresh
+data/raw_2024
+data/raw_2025
+data/pm/markets_*.json.gz
+data/__pycache__
+.env
+*.log
+video/*.mp4
+!video/.keep

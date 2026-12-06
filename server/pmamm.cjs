@@ -1,0 +1,109 @@
+// pm-AMM on Solana devnet: the builder wallet opens a market that mirrors one real Kalshi contract,
+// lists them, resolves them to Kalshi's official result, and tops up visitors' test wallets.
+// CommonJS on purpose (the SDK's ESM build fails under raw Node, see pm-AMM quickstart).
+const { Connection, Keypair, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction, LAMPORTS_PER_SOL } = require("@solana/web3.js");
+const { AnchorProvider, Wallet } = require("@anchor-lang/core");
+const { PmAmmClient, decodeName } = require("@pm-amm/sdk");
+const { i80f48ToNumber, capitalPhi } = require("@pm-amm/sdk/math");
+const { getAssociatedTokenAddressSync, createAssociatedTokenAccountIdempotentInstruction, createTransferCheckedInstruction } = require("@solana/spl-token");
+const bs58 = require("bs58");
+
+const RPC = process.env.DEVNET_RPC || "https://api.devnet.solana.com";
+const PROGRAM_ID = new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y");
+const USDC_MINT = new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ");
+
+let _c = null;
+function client() {
+  if (_c) return _c;
+  const sec = process.env.PMAMM_DEVNET_BUILDER_SECRET;
+  const conn = new Connection(RPC, "confirmed");
+  if (!sec) { _c = { conn, client: PmAmmClient.readOnly(conn, PROGRAM_ID, USDC_MINT), kp: null }; return _c; }
+  const kp = Keypair.fromSecretKey((bs58.default || bs58).decode(sec));
+  const provider = new AnchorProvider(conn, new Wallet(kp), { commitment: "confirmed" });
+  _c = { conn, client: PmAmmClient.fromProvider(provider, PROGRAM_ID, USDC_MINT), kp };
+  return _c;
+}
+const builder = () => { const { kp } = client(); return kp ? kp.publicKey : new PublicKey(process.env.PMAMM_DEVNET_BUILDER_ADDRESS); };
+
+function state(m, now = Math.floor(Date.now() / 1000)) {
+  const endTs = m.endTs.toNumber();
+  const lZero = i80f48ToNumber(m.lZero);
+  const lEff = lZero * Math.sqrt(Math.max(endTs - now, 1));
+  const lLast = lZero * Math.sqrt(Math.max(endTs - m.lastAccrualTs.toNumber(), 1));
+  const k = lLast > 0 ? lEff / lLast : 0;
+  const x = i80f48ToNumber(m.reserveYes) * k, y = i80f48ToNumber(m.reserveNo) * k;
+  const winner = m.winningSide === 1 ? "yes" : m.winningSide === 2 ? "no" : null;
+  return { price: winner ? (winner === "yes" ? 1 : 0) : lEff > 0 ? capitalPhi((y - x) / lEff) : 0.5, endTs, resolved: !!m.resolved, winner, startTs: m.startTs ? m.startTs.toNumber() : null };
+}
+function nameOf(m) {
+  try { return decodeName(m.name); } catch { return Buffer.from(m.name).toString("utf8").replace(/\0+$/, ""); }
+}
+
+/** Every market the builder wallet created (authority at offset 8). */
+async function listMarkets() {
+  const { client: c } = client();
+  const accs = await c.program.account.market.all([{ memcmp: { offset: 8, bytes: builder().toBase58() } }]);
+  return accs.map(({ publicKey, account }) => ({
+    pda: publicKey.toBase58(), marketId: account.marketId.toString(), name: nameOf(account),
+    initialPriceBps: account.initialPriceBps, ...state(account),
+  })).sort((a, b) => b.endTs - a.endTs);
+}
+
+async function createMarket({ name, endTs, priceBps, depositUsdc = 50 }) {
+  const { client: c, kp } = client();
+  if (!kp) throw new Error("builder wallet not configured");
+  const durationSecs = Math.floor(endTs - Date.now() / 1000);
+  if (durationSecs < 330) throw Object.assign(new Error("too close to 5 pm ET: pm-AMM needs at least 5 minutes before expiry"), { status: 400 });
+  const t0 = Date.now();
+  const r = await c.send.createMarket({ name: name.slice(0, 64), durationSecs, initialPriceBps: Math.max(100, Math.min(9900, Math.round(priceBps))), depositUsdc });
+  return { pda: String(r.marketPda || r.market || r.pda), marketId: String(r.marketId), signature: r.signature || r.sig || r.txSig || null, ms: Date.now() - t0 };
+}
+
+async function resolveMarket(pda, side) {
+  const { client: c } = client();
+  return c.send.resolveMarket(new PublicKey(pda), side);
+}
+
+/** The builder's resolve transaction for a market (first builder-signed tx after endTs). */
+const txCache = new Map();
+async function resolveTx(pda, endTs) {
+  if (txCache.has(pda)) return txCache.get(pda);
+  const { conn } = client();
+  const sigs = (await conn.getSignaturesForAddress(new PublicKey(pda), { limit: 50 })).filter((s) => !s.err && (s.blockTime || 0) >= endTs).reverse();
+  for (const s of sigs) {
+    const tx = await conn.getTransaction(s.signature, { maxSupportedTransactionVersion: 0 });
+    const keys = tx?.transaction?.message?.staticAccountKeys || tx?.transaction?.message?.accountKeys || [];
+    if (keys[0] && keys[0].toBase58() === builder().toBase58()) { txCache.set(pda, s.signature); return s.signature; }
+  }
+  return null;
+}
+/** Number of successful transactions that touched a market (create, trades, resolve, claims). */
+async function txCount(pda) {
+  const { conn } = client();
+  return (await conn.getSignaturesForAddress(new PublicKey(pda), { limit: 1000 })).filter((s) => !s.err).length;
+}
+
+async function balancesOf(owner) {
+  const { conn } = client();
+  const o = new PublicKey(owner);
+  const sol = (await conn.getBalance(o)) / LAMPORTS_PER_SOL;
+  let usdc = 0;
+  try { usdc = Number((await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(USDC_MINT, o))).value.uiAmount); } catch {}
+  return { address: o.toBase58(), sol, usdc };
+}
+async function builderBalances() { return client().kp ? balancesOf(client().kp.publicKey) : null; }
+
+/** Top up a visitor's test wallet from the builder (used when the public pm-AMM faucet is capped). */
+async function fund(owner, { sol = 0.01, usdc = 25 } = {}) {
+  const { conn, kp } = client();
+  if (!kp) throw new Error("builder wallet not configured");
+  const to = new PublicKey(owner);
+  const toAta = getAssociatedTokenAddressSync(USDC_MINT, to);
+  const tx = new Transaction();
+  if (sol > 0) tx.add(SystemProgram.transfer({ fromPubkey: kp.publicKey, toPubkey: to, lamports: Math.round(sol * LAMPORTS_PER_SOL) }));
+  tx.add(createAssociatedTokenAccountIdempotentInstruction(kp.publicKey, toAta, to, USDC_MINT));
+  tx.add(createTransferCheckedInstruction(getAssociatedTokenAddressSync(USDC_MINT, kp.publicKey), USDC_MINT, toAta, kp.publicKey, Math.round(usdc * 1e6), 6));
+  return sendAndConfirmTransaction(conn, tx, [kp], { commitment: "confirmed" });
+}
+
+module.exports = { listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };
