@@ -1,5 +1,6 @@
 import { pTouch, liqPrice } from "./math";
 import { mountReplay } from "./replay";
+import { wallData, wallHtml } from "./wall";
 
 type Mk = { ticker: string; strike: number; bid: number; ask: number; mid: number | null; quoted: boolean; volume: number; rules: string };
 type Card = { asset: string; spot: number; spotAt: string; rv: number | null; path: [number, number][]; ladder: { series: string; event: { ticker: string; title: string; closes: string; url: string } | null; markets: Mk[] }; fetchedAt: string };
@@ -76,8 +77,9 @@ function shell(inner: string) {
 
 function render() {
   const r = route();
-  document.title = r === "/proof" ? "Proof · Capped" : r === "/markets" ? "On Solana · Capped" : "Capped: your liquidation odds before 5 pm ET, and a version that can't be liquidated";
+  document.title = r === "/wall" ? "Every liquidation · Capped" : r === "/proof" ? "Proof · Capped" : r === "/markets" ? "On Solana · Capped" : "Capped: your liquidation odds before 5 pm ET, and a version that can't be liquidated";
   if (r === "/proof") { root.innerHTML = shell(proofHtml()); return; }
+  if (r === "/wall") { root.innerHTML = shell('<section class="wrap wide"><h1 class="wall-h">Loading…</h1></section>'); renderWall(); return; }
   if (r === "/markets") { root.innerHTML = shell('<section class="wrap"><h1>On Solana</h1><p class="muted">Reading devnet…</p></section>'); renderMarkets(); return; }
   renderTrade();
 }
@@ -311,6 +313,18 @@ async function renderMarkets() {
     "<li><b>Why Solana:</b> the perp you would open (Phoenix, Drift and others) is already on Solana; the capped contract sits next to it in the same wallet, trades confirm in seconds and cost a fraction of a cent.</li></ul></section>");
 }
 
+// ------------------------------------------------------------------ wall
+async function renderWall() {
+  let ts: any[] = [];
+  try { ts = await wallData(); } catch { /* shown below */ }
+  if (route() !== "/wall") return;
+  const n = st.numbers?.wall;
+  const right = ts.filter((t) => t.right).length;
+  root.innerHTML = shell('<section class="wrap wide"><p class="eyebrow">Real prices · ' + (n ? fmtRange(n.period) : "Jun–Dec 2026") + '</p><h1 class="wall-h"><span class="risk">' + ts.length + "</span> test positions liquidated before 5\u00a0pm ET" + (n ? ' <span class="muted">of ' + n.positions_tested.toLocaleString("en-US") + "</span>" : "") + "</h1>" +
+    '<p class="lede">Each tile is one position from the liquidation check: a real day, the real Coinbase price path from when it opened to 5\u00a0pm ET, the dashed liquidation price and the minute it was hit. <b class="safe">' + right + "</b> of them (outlined) ended on the trader's side at 5\u00a0pm anyway. Test positions on real prices, not real traders.</p>" +
+    (ts.length ? wallHtml(ts) : '<div class="note bad">The wall did not load.</div>') + '<p class="fine">Data: scripts/wall.py on the stage-3 windows. <a href="/proof" data-nav>Proof</a></p></section>');
+}
+
 // ------------------------------------------------------------------ proof
 function fmtRange(s: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})\.\.(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -343,6 +357,6 @@ function proofHtml() {
     "<h2>What we tried that did not hold up</h2><ul class=\"plain\"><li>A “95% worst move before 5 pm” band: " + wm.improvement_pct + "% lower loss than 30-day history on " + wm.windows.toLocaleString("en-US") + " windows in " + esc(wm.period) + ", not significant, and the band was crossed " + (wm.breach_app * 100).toFixed(1) + "% of the time instead of 5%. Not shown in the app.</li>" +
     "<li>Volatility-scaled “safe leverage”: " + (n.safe_leverage.liq_rate_vol_scaled * 100).toFixed(2) + "% liquidations vs " + (n.safe_leverage.liq_rate_fixed_10x * 100).toFixed(2) + "% at a fixed 10× in " + esc(n.safe_leverage.period) + ", not significant.</li>" +
     "<li>Beating Kalshi's own prices (realised volatility, calibration, a second venue): ties on every test. That is why the contract is opened at Kalshi's price.</li>" +
-    "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(fmtRange(rb.period)) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this.</li></ul>" +
+    "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(fmtRange(rb.period)) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this. <a href=\"/wall\" data-nav>See all " + rb.all.liquidated + " liquidations</a></li></ul>" +
     '<h2>Data</h2><ul class="plain"><li>Prices: Coinbase Exchange 1-minute candles. Contracts and results: Kalshi public API (KXSOLD, KXBTCD, KXETHD).</li><li>Labels are what the real price did, not ours. Assumptions: 0.5% maintenance margin, no fees or funding.</li><li>Reproduce: <span class="mono">python3 data/evaluate_baserate.py; python3 data/stats_card.py; python3 scripts/numbers.py</span></li></ul></section>';
 }

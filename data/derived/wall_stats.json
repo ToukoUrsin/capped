@@ -1,0 +1,18 @@
+{
+ "period": "2026-06-02..2026-12-05",
+ "positions_tested": 14480,
+ "liquidated": 176,
+ "liquidated_but_right_at_5pm": 8,
+ "by_leverage": {
+  "3": 0,
+  "5": 0,
+  "10": 17,
+  "20": 159
+ },
+ "by_asset": {
+  "SOL": 79,
+  "BTC": 41,
+  "ETH": 56
+ },
+ "days": 53
+}
