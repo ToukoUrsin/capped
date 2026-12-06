@@ -254,7 +254,7 @@ function bindTrade(c: Card | null) {
 // ------------------------------------------------------------------ Solana sheet
 type Step = { text: string; sig?: string; acc?: string };
 const dev = { busy: "" as string, err: "" as string, ticker: "" as string, pda: "" as string, seed: 0, price: null as number | null, resolved: false, winner: null as string | null, endTs: 0,
-  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[] };
+  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[], fallback: null as null | { asked: string; ticker: string; question: string } };
 
 let sheetAt = 0;
 function openSheet() { sheetAt = Date.now(); st.sheet = true; history.pushState({}, "", "/#solana"); renderTrade(); prepare(); }
@@ -265,7 +265,7 @@ async function devnetMod() { return import("./devnet"); }
 async function prepare() {
   const c = st.card; if (!c) return;
   const k = contractFor(c, st.side); if (!k) return;
-  if (dev.ticker !== k.m.ticker) Object.assign(dev, { ticker: k.m.ticker, pda: "", price: null, resolved: false, winner: null, log: [], err: "" });
+  if (dev.ticker !== k.m.ticker) Object.assign(dev, { ticker: k.m.ticker, fallback: null, pda: "", price: null, resolved: false, winner: null, log: [], err: "" });
   if (dev.busy || dev.pda) { refresh(); return; }
   dev.busy = "Opening this contract on Solana devnet…"; renderTrade();
   try {
@@ -274,8 +274,9 @@ async function prepare() {
     const r = await fetch("/api/mirror", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset: c.asset, ticker: k.m.ticker }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "server error");
-    Object.assign(dev, { pda: j.pda, seed: j.initialPriceBps, endTs: j.endTs, resolved: j.resolved, winner: j.winner });
-    dev.log.push(j.reused ? { text: "Market already open on devnet for this contract.", acc: j.pda } : { text: "Opened the market at Kalshi's mid price, " + Math.round(j.initialPriceBps / 100) + "¢.", sig: j.signature || undefined, acc: j.pda });
+    Object.assign(dev, { pda: j.pda, seed: j.initialPriceBps, endTs: j.endTs, resolved: j.resolved, winner: j.winner, fallback: j.fallback || null });
+    if (j.fallback) dev.log.push({ text: "No devnet market for this strike yet, and the demo's wallet is short of devnet SOL to open one. Using the nearest strike already open: " + j.fallback.question + ".", acc: j.pda });
+    else dev.log.push(j.reused ? { text: "Market already open on devnet for this contract.", acc: j.pda } : { text: "Opened the market at Kalshi's mid price, " + Math.round(j.initialPriceBps / 100) + "¢.", sig: j.signature || undefined, acc: j.pda });
     if (j.synced?.signatures?.length) dev.log.push({ text: "Pool had drifted; our keeper traded it back toward Kalshi's mid (" + Math.round(j.synced.from * 100) + "¢ → " + Math.round(j.synced.to * 100) + "¢, test money).", sig: j.synced.signatures[j.synced.signatures.length - 1] });
     dev.busy = "Setting up a test wallet in this browser…"; renderTrade();
     const w = await walletP;
@@ -343,13 +344,13 @@ async function claim() {
 function sheetHtml(c: Card) {
   const k = contractFor(c, st.side);
   if (!k) return "";
-  const q = esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
+  const q = dev.fallback ? esc(dev.fallback.question.replace(">=", "at or above").replace("5pm", "5 pm")) + (k.buy === "no" ? " (you buy NO)" : "") : esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
   const step = (n: number, done: boolean, title: string, body: string) => '<li class="' + (done ? "done" : "") + '"><span class="dot">' + (done ? ICON.ok : n) + "</span><div><b>" + title + "</b>" + body + "</div></li>";
-  const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.ticker) + "</span>, opened at Kalshi's mid, " + Math.round(dev.seed / 100) + "¢ (Kalshi's ask is what you would pay there). " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's mid price.</p>";
+  const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.fallback?.ticker || dev.ticker) + "</span>, opened at Kalshi's mid, " + Math.round(dev.seed / 100) + "¢ (Kalshi's ask is what you would pay there). " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's mid price.</p>";
   const s2 = dev.wallet ? '<p>A test wallet in this browser ' + ext(solscan("account", dev.wallet), '<span class="mono">' + dev.wallet.slice(0, 4) + "…" + dev.wallet.slice(-4) + "</span>") + (dev.usdc != null ? " holds " + dev.usdc.toFixed(2) + " mUSDC (test money)." : "") + "</p>" : "<p>No extension, no seed phrase: a devnet wallet is made here and funded with test mUSDC.</p>";
   const held = dev.pos.yes || dev.pos.no ? '<p class="held">You hold ' + [dev.pos.yes ? dev.pos.yes.toFixed(2) + " YES" : "", dev.pos.no ? dev.pos.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ") + ".</p>" : "";
   const yesNow = dev.price != null ? (k.buy === "yes" ? dev.price : 1 - dev.price) : null;
-  const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + " (Kalshi " + cents(k.price) + "). " : "") + "</p>" +
+  const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + (dev.fallback ? ". " : " (Kalshi " + cents(k.price) + "). ") : "") + "</p>" +
     '<div class="sizes" role="group" aria-label="Test size">' + [2, 5, 10].map((n) => '<button class="chip' + (dev.size === n ? " on" : "") + '" data-size="' + n + '" aria-pressed="' + (dev.size === n) + '">' + n + " mUSDC</button>").join("") + "</div>" +
     (dev.quote && dev.quote.usdc === dev.size && dev.quote.side === k.buy ? '<p class="fine">Quote from the pool: about ' + dev.quote.tokens.toFixed(2) + " " + k.buy.toUpperCase() + " at an average " + cents(dev.quote.avgPrice) + (yesNow != null ? " (pool " + cents(yesNow) + "; the gap is price impact). Slippage limit 1.5%." : ".") + "</p>" : "") +
     '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · " + dev.size + " mUSDC</button>" + (dev.pos[k.buy] ? '<button class="secondary" data-sell="' + k.buy + '"' + (dev.busy ? " disabled" : "") + ">Sell my " + dev.pos[k.buy].toFixed(2) + " " + k.buy.toUpperCase() + " back to the pool</button>" : "") + '<p class="fine">Test sizes into a small devnet pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;

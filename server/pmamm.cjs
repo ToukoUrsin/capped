@@ -109,7 +109,7 @@ async function fund(owner, { sol = 0.01, usdc = 25 } = {}) {
 /** Keep a pool in line with Kalshi: the builder trades it toward Kalshi's mid in small steps (a keeper arbitrage, test money).
  * Step size adapts to how much the last step moved the price, because pm-AMM liquidity shrinks toward expiry. */
 const syncing = new Map();
-async function syncPrice(pda, target, { tol = 0.015, maxUsdc = 30, maxSteps = 8 } = {}) {
+async function syncPrice(pda, target, { tol = 0.015, maxUsdc = 150, maxSteps = 8 } = {}) {
   if (syncing.has(pda)) return syncing.get(pda);
   const p = (async () => {
     const { client: c, kp } = client();
@@ -121,7 +121,7 @@ async function syncPrice(pda, target, { tol = 0.015, maxUsdc = 30, maxSteps = 8 
       if (s.resolved || s.endTs - Date.now() / 1000 < 300) break;
       const gap = target - s.price;
       if (Math.abs(gap) <= tol) break;
-      const amt = Math.max(0.2, Math.min(maxUsdc - spent, (Math.abs(gap) / slope) * 0.7, 10));
+      const amt = Math.max(0.2, Math.min(maxUsdc - spent, (Math.abs(gap) / slope) * 0.7, 40));
       const sig = await c.send.swap(key, gap > 0 ? "usdcToYes" : "usdcToNo", Math.round(amt * 1e6), 0);
       sigs.push(sig); spent += amt;
       const s2 = await read();
@@ -135,4 +135,33 @@ async function syncPrice(pda, target, { tol = 0.015, maxUsdc = 30, maxSteps = 8 
   return p;
 }
 
-module.exports = { syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };
+async function addLiquidity(pda, usdc) {
+  const { client: c, kp } = client();
+  if (!kp) throw new Error("builder wallet not configured");
+  return c.send.depositLiquidity(new PublicKey(pda), usdc);
+}
+
+/** After resolution: claim the builder's winning tokens, burn the losing ones, close both token accounts and get their rent (devnet SOL) back. */
+async function reclaim() {
+  const { conn, client: c, kp } = client();
+  if (!kp) throw new Error("builder wallet not configured");
+  const spl = require("@solana/spl-token");
+  const { Transaction, sendAndConfirmTransaction } = require("@solana/web3.js");
+  const out = [];
+  for (const m of (await listMarkets()).filter((x) => x.resolved)) {
+    const mk = new PublicKey(m.pda);
+    try { await c.send.claimWinnings(mk); } catch (e) { /* nothing to claim, or claimed already */ }
+    const ix = [];
+    for (const mint of [c.yesMint(mk), c.noMint(mk)]) {
+      const ata = spl.getAssociatedTokenAddressSync(mint, kp.publicKey);
+      const info = await conn.getTokenAccountBalance(ata).catch(() => null);
+      if (!info) continue;
+      if (info.value.amount !== "0") ix.push(spl.createBurnInstruction(ata, mint, kp.publicKey, BigInt(info.value.amount)));
+      ix.push(spl.createCloseAccountInstruction(ata, kp.publicKey, kp.publicKey));
+    }
+    if (ix.length) out.push({ market: m.name, sig: await sendAndConfirmTransaction(conn, new Transaction().add(...ix), [kp], { commitment: "confirmed" }).catch((e) => "error: " + e.message.slice(0, 120)) });
+  }
+  return out;
+}
+
+module.exports = { reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };

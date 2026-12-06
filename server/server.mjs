@@ -63,7 +63,14 @@ async function mirror(asset, ticker) {
   if (!m.quoted) throw Object.assign(new Error("Kalshi has no two-sided quote on that contract right now, so there is no price to open at"), { status: 400 });
   if (creating.has(ticker)) return creating.get(ticker);
   const bb = await pm.builderBalances().catch(() => null);
-  if (bb && (bb.sol < 0.03 || bb.usdc < 55)) throw Object.assign(new Error("The demo's devnet wallet is low on test funds right now, so it cannot open a new market for this strike. Markets already open are listed on the On Solana page."), { status: 503 });
+  if (bb && (bb.sol < 0.03 || bb.usdc < 55)) {
+    // Out of devnet SOL for a new market: offer the nearest strike that is already open for the same 5 pm ET event.
+    const ev = ticker.split("-").slice(0, 2).join("-"), k = (t) => Number(String(t).split("-T")[1] || NaN);
+    const near = (await devnetMarkets()).filter((d) => !d.resolved && tickerOf(d).startsWith(ev + "-") && d.endTs - Date.now() / 1000 > 300)
+      .sort((a, b) => Math.abs(k(tickerOf(a)) - k(ticker)) - Math.abs(k(tickerOf(b)) - k(ticker)))[0];
+    if (near) return { ...near, reused: true, fallback: { asked: ticker, ticker: tickerOf(near), question: near.name.split("|")[1] || tickerOf(near) } };
+    throw Object.assign(new Error("The demo's devnet wallet is low on test funds right now, so it cannot open a new market for this strike. Markets already open are listed on the On Solana page."), { status: 503 });
+  }
   const name = `${ticker}|${shortQ(asset, m.strike)}`;
   const p = pm.createMarket({ name, endTs: Date.parse(lad.event.closes) / 1000, priceBps: m.mid * 10000, depositUsdc: bb && bb.usdc >= 300 ? 200 : 50 })
     .then((r) => { forget("devnet"); return { ...r, name, initialPriceBps: Math.max(100, Math.min(9900, Math.round(m.mid * 10000))), endTs: Date.parse(lad.event.closes) / 1000, resolved: false, winner: null, price: m.mid, reused: false }; })
@@ -75,6 +82,8 @@ async function mirror(asset, ticker) {
 /** Keeper: resolve what is due, and mirror today's at-the-money contract for each asset. Called hourly by a GitHub Actions cron. */
 async function keeper() {
   const resolved = await resolveDue();
+  // Claim the builder's own tokens on resolved markets: that closes their token accounts and returns the rent (devnet SOL) for tomorrow's markets.
+  const reclaimed = await pm.reclaim().catch((e) => ({ error: e.message }));
   const opened = [];
   for (const asset of Object.keys(SERIES)) {
     try {
@@ -102,7 +111,7 @@ async function keeper() {
     } catch (e) { synced.push({ pda: d.pda, error: e.message }); }
   }
   if (synced.length) forget("devnet");
-  return { resolved, opened, synced, builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
+  return { resolved, reclaimed, opened, synced, builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
 }
 
 async function marketsView() {
@@ -132,9 +141,9 @@ async function fundVisitor(wallet, ip) {
   const b = await pm.balancesOf(wallet);
   if (b.usdc >= 10 && b.sol >= 0.003) return { funded: false, reason: "already has test funds", balances: b };
   const bb = await pm.builderBalances().catch(() => null);
-  if (bb && (bb.sol < 0.012 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's own wallet are both out of test funds right now. Try again in an hour."), { status: 503 });
+  if (bb && (bb.sol < 0.006 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's own wallet are both out of test funds right now. Try again in an hour."), { status: 503 });
   fundLog.set(key, Date.now());
-  const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.007 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
+  const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.0045 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
   return { funded: true, signature: sig, balances: await pm.balancesOf(wallet) };
 }
 
