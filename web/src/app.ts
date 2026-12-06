@@ -59,7 +59,7 @@ function parseMargin(raw: string): { v?: number; msg?: string } {
   if (a) { const u = a.trim().toUpperCase(); if ((ASSETS as readonly string[]).includes(u)) st.asset = u; else bad.push("asset " + a + " (SOL, BTC or ETH)"); }
   if (s) { const l = s.trim().toLowerCase(); if (l === "long" || l === "short") st.side = l; else bad.push("side " + s + " (long or short)"); }
   if (lv) { const n = Number(lv.trim().replace(/x$/i, "")); if (LEVS.includes(n)) st.lev = n; else bad.push("leverage " + lv + " (5, 10, 20 or 50)"); }
-  if (m) { const p = parseMargin(m); if (p.v != null) st.stake = p.v; else bad.push("margin " + m + " (" + p.msg + ")"); }
+  if (m) { const p = parseMargin(m); if (p.v != null) st.stake = p.v; else bad.push("margin " + m + " (" + String(p.msg).replace(/\.$/, "") + ")"); }
   if (a || s || lv || m) save();
   if (bad.length) linkMsg = "Not used from the link: " + bad.join(", ") + ".";
 }
@@ -239,7 +239,7 @@ function bindTrade(c: Card | null) {
       const pos = inp.selectionStart; renderTrade();
       const n = root.querySelector<HTMLInputElement>("[data-stake]"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
     });
-    inp.addEventListener("blur", () => { if (stakeDraft == null) return; const bad = !!stakeMsg; stakeDraft = null; stakeMsg = ""; if (bad) renderTrade(); else inp.value = String(st.stake); });
+    inp.addEventListener("blur", () => { const ok = parseMargin(inp.value).v != null; if (stakeDraft == null && ok) return; const bad = !!stakeMsg || !ok; stakeDraft = null; stakeMsg = ""; if (bad) renderTrade(); else inp.value = String(st.stake); });
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") inp.blur(); });
   }
   if (st.sheet && c) bindSheet(c);
@@ -250,7 +250,8 @@ type Step = { text: string; sig?: string; acc?: string };
 const dev = { busy: "" as string, err: "" as string, ticker: "" as string, pda: "" as string, seed: 0, price: null as number | null, resolved: false, winner: null as string | null, endTs: 0,
   wallet: "" as string, usdc: null as number | null, pos: { yes: 0, no: 0 }, log: [] as Step[] };
 
-function openSheet() { st.sheet = true; history.pushState({}, "", "/#solana"); renderTrade(); prepare(); }
+let sheetAt = 0;
+function openSheet() { sheetAt = Date.now(); st.sheet = true; history.pushState({}, "", "/#solana"); renderTrade(); prepare(); }
 function closeSheet() { st.sheet = false; if (location.hash) history.replaceState({}, "", "/"); renderTrade(); }
 
 async function devnetMod() { return import("./devnet"); }
@@ -337,7 +338,7 @@ function sheetHtml(c: Card) {
 }
 
 function bindSheet(_c: Card) {
-  root.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => (b.onclick = () => closeSheet()));
+  root.querySelectorAll<HTMLElement>("[data-close]").forEach((b) => (b.onclick = () => { if (b.classList.contains("scrim") && Date.now() - sheetAt < 700) return; closeSheet(); }));
   root.querySelector<HTMLButtonElement>("[data-buy]")?.addEventListener("click", (e) => buy((e.currentTarget as HTMLElement).dataset.buy as "yes" | "no"));
   root.querySelector<HTMLButtonElement>("[data-claim]")?.addEventListener("click", claim);
   root.querySelector<HTMLButtonElement>("[data-again]")?.addEventListener("click", () => { dev.err = ""; dev.pda ? refresh() : prepare(); });

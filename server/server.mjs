@@ -183,6 +183,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/mirror" && req.method === "POST") {
       if (!pm) throw new Error("devnet disabled");
       const b = await readBody(req);
+      if (!b.ticker) return send(res, 400, { error: "add a Kalshi ticker, like {\"asset\":\"SOL\",\"ticker\":\"KXSOLD-...\"}" });
       return send(res, 200, await mirror(assetOf(b.asset), String(b.ticker || "")));
     }
     if (url.pathname === "/api/fund" && req.method === "POST") { const b = await readBody(req); return send(res, 200, await fundVisitor(String(b.wallet || ""), ip)); }
