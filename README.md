@@ -31,8 +31,9 @@ Liquidation odds, checked on real price paths (labels are what the price really 
 Reproduce: the raw data is fetched from public APIs (`python3 data/fetch.py kalshi`, `data/fetch.py` for Coinbase), then `python3 data/evaluate_baserate.py`, `python3 data/evaluate_liq_fresh.py`, `python3 data/stats_card.py`, `python3 data/evaluate_recal.py`, `node scripts/audit.mjs`, `python3 scripts/numbers.py`.
 
 ## Why Solana
-
-The perp you would open (Phoenix, Drift and others) already trades on Solana. The capped contract sits next to it as an on-chain pool any wallet can quote and trade, with confirmations in seconds and fees under a cent. pm-AMM's liquidity tightens as the deadline gets closer, which is the shape of a "price at 5 pm" question.
+- The perp it warns about already trades on Solana (Phoenix, Drift), and wallets such as Solflare show perps and Kalshi markets side by side. The card and the capped contract fit on that same trade screen.
+- A pool per Kalshi strike per day is cheap here. Opening our "SOL above $61 at 5 pm" market cost 0.0278 SOL in rent and fees (about $1.70 at $62 SOL); the buy paid a 0.000005 SOL fee and confirmed in 0.8 s (transactions linked above).
+- pm-AMM's liquidity tightens as expiry gets closer, which fits a "price at 5 pm" question.
 
 ## Architecture
 
