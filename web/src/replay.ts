@@ -123,7 +123,7 @@ function setSides(phase: "open" | "liq" | "end", _done: boolean) {
   const r = data[cur];
   const q = (s: string) => el!.querySelector<HTMLElement>(s)!;
   if (phase === "open") { q("[data-perp]").textContent = "$" + r.stake; q("[data-perpn]").textContent = "open"; q("[data-cap]").textContent = "$" + r.stake; q("[data-capn]").textContent = "most you can lose: $" + r.stake; return; }
-  q("[data-perp]").textContent = "$0"; q("[data-perpn]").textContent = usd(r.perp_pnl) + ", liquidated at " + tm(r.liquidated_at) + " (price crossed " + $(r.liq) + "; that minute's low " + $(r.liquidated_px) + ")";
+  q("[data-perp]").textContent = "$0"; q("[data-perpn]").textContent = usd(r.perp_pnl) + ", liquidated at " + tm(r.liquidated_at) + " (price crossed " + $(r.liq) + "; that minute's " + (r.side === "short" ? "high " : "low ") + $(r.liquidated_px) + ")";
   if (phase === "end") {
     q("[data-cap]").textContent = "$" + r.contract.payout.toFixed(2).replace(/\.00$/, "");
     q("[data-capn]").textContent = (r.contract.won ? usd(r.capped_pnl) + ": Kalshi settled " + r.contract.result.toUpperCase() + " at " + $(r.kalshi_settle) : usd(r.capped_pnl) + ": Kalshi settled " + r.contract.result.toUpperCase() + " at " + $(r.kalshi_settle) + ", so this one lost too");

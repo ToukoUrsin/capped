@@ -40,7 +40,7 @@ Reproduce: the raw data is fetched from public APIs (`python3 data/fetch.py kals
 ## Architecture
 
 - `web/` Vite + plain TypeScript. Burner wallet and exact quotes from the pm-AMM kit (MIT, credited below).
-- `server/server.mjs` Node HTTP: `/api/card` (Coinbase 1-minute candles + Kalshi ladder), `/api/mirror` (opens a pm-AMM market named `<KALSHI_TICKER>|<question>` from the builder wallet at Kalshi's mid), `/api/markets` (every market with Kalshi's result, Coinbase 5 pm price and the resolve transaction), `/api/fund` (tops up test wallets when the public faucet is capped), `/api/keeper`.
+- `server/server.mjs` Node HTTP: `/api/card` (Coinbase 1-minute candles + Kalshi ladder), `/api/mirror` (opens a pm-AMM market named `<KALSHI_TICKER>|<question>` from the builder wallet at Kalshi's mid), `/api/markets` (every market with Kalshi's result and the resolve transaction; the JSON also carries the Coinbase 5 pm price), `/api/fund` (tops up test wallets when the public faucet is capped), `/api/keeper`.
 - `.github/workflows/keeper.yml` hourly: resolves settled markets and mirrors each day's at-the-money contract for SOL, BTC and ETH.
 - `data/` the stage tests (Python), `scripts/numbers.py` builds numbers.json.
 - Hosting: one small Fly machine that sleeps when idle.
