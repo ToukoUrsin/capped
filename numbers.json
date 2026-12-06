@@ -217,5 +217,115 @@
    "settle": 57.1137
   }
  ],
- "onchain": null
+ "onchain": null,
+ "replays": [
+  {
+   "asset": "SOL",
+   "event": "KXSOLD-26OCT0217",
+   "title": "SOL price on Oct 2, 2026 at 5pm EDT?",
+   "side": "short",
+   "leverage": 20,
+   "stake": 100,
+   "start": 1790888400,
+   "end": 1790974800,
+   "entry": 118.08,
+   "liq": 123.3936,
+   "liquidated_at": 1790916540,
+   "liquidated_px": 123.45,
+   "close_5pm_coinbase": 117.86,
+   "kalshi_settle": 117.8255,
+   "contract": {
+    "ticker": "KXSOLD-26OCT0217-T117.9999",
+    "strike": 117.9999,
+    "buy": "no",
+    "price": 0.5,
+    "result": "no",
+    "won": true,
+    "payout": 200
+   },
+   "perp_pnl": -100,
+   "capped_pnl": 100
+  },
+  {
+   "asset": "SOL",
+   "event": "KXSOLD-26NOV2317",
+   "title": "SOL price on Nov 23, 2026 at 5pm EST?",
+   "side": "short",
+   "leverage": 20,
+   "stake": 100,
+   "start": 1795428000,
+   "end": 1795471200,
+   "entry": 72.4,
+   "liq": 75.658,
+   "liquidated_at": 1795442280,
+   "liquidated_px": 76.06,
+   "close_5pm_coinbase": 72.28,
+   "kalshi_settle": 72.3537,
+   "contract": {
+    "ticker": "KXSOLD-26NOV2317-T71.9999",
+    "strike": 71.9999,
+    "buy": "no",
+    "price": 0.45,
+    "result": "yes",
+    "won": false,
+    "payout": 0
+   },
+   "perp_pnl": -100,
+   "capped_pnl": -100
+  },
+  {
+   "asset": "SOL",
+   "event": "KXSOLD-26NOV2517",
+   "title": "SOL price on Nov 25, 2026 at 5pm EST?",
+   "side": "long",
+   "leverage": 20,
+   "stake": 100,
+   "start": 1795557600,
+   "end": 1795644000,
+   "entry": 69.36,
+   "liq": 66.2388,
+   "liquidated_at": 1795617720,
+   "liquidated_px": 66.06,
+   "close_5pm_coinbase": 70.45,
+   "kalshi_settle": 70.5807,
+   "contract": {
+    "ticker": "KXSOLD-26NOV2517-T68.9999",
+    "strike": 68.9999,
+    "buy": "yes",
+    "price": 0.56,
+    "result": "yes",
+    "won": true,
+    "payout": 178.57
+   },
+   "perp_pnl": -100,
+   "capped_pnl": 78.57
+  },
+  {
+   "asset": "SOL",
+   "event": "KXSOLD-26DEC0517",
+   "title": "SOL price on Dec 5, 2026 at 5pm EST?",
+   "side": "long",
+   "leverage": 20,
+   "stake": 100,
+   "start": 1796464800,
+   "end": 1796508000,
+   "entry": 56.56,
+   "liq": 54.0148,
+   "liquidated_at": 1796475240,
+   "liquidated_px": 53.9,
+   "close_5pm_coinbase": 57.22,
+   "kalshi_settle": 57.1137,
+   "contract": {
+    "ticker": "KXSOLD-26DEC0517-T56.9999",
+    "strike": 56.9999,
+    "buy": "yes",
+    "price": 0.51,
+    "result": "yes",
+    "won": true,
+    "payout": 196.08
+   },
+   "perp_pnl": -100,
+   "capped_pnl": 96.08
+  }
+ ]
 }

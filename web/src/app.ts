@@ -1,4 +1,5 @@
 import { pTouch, liqPrice } from "./math";
+import { mountReplay } from "./replay";
 
 type Mk = { ticker: string; strike: number; bid: number; ask: number; mid: number | null; quoted: boolean; volume: number; rules: string };
 type Card = { asset: string; spot: number; spotAt: string; rv: number | null; path: [number, number][]; ladder: { series: string; event: { ticker: string; title: string; closes: string; url: string } | null; markets: Mk[] }; fetchedAt: string };
@@ -131,7 +132,8 @@ function renderTrade() {
   else if (!c) body = '<div class="skel chart-skel"></div><div class="tickets"><div class="skel"></div><div class="skel"></div></div>';
   else if (!c.ladder.event || c.rv == null) body = '<div class="note">' + (c.rv == null ? "Not enough recent prices to measure how much " + esc(c.asset) + " moves." : "Kalshi has no open 5 pm ET contract for " + esc(c.asset) + " right now (it lists the next one shortly after 5 pm ET).") + "</div>";
   else body = tradeBody(c);
-  root.innerHTML = shell('<section class="wrap">' + ask + body + "</section>" + (st.sheet && c ? sheetHtml(c) : ""));
+  root.innerHTML = shell('<section class="wrap"><div id="replay-host"></div><h2 class="now-h">Your trade, live</h2>' + ask + body + "</section>" + (st.sheet && c ? sheetHtml(c) : ""));
+  mountReplay(root.querySelector("#replay-host"));
   bindTrade(c);
 }
 

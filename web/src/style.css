@@ -110,3 +110,28 @@ table.t,table.mk{border-collapse:collapse;width:100%;background:var(--card);bord
  .hide-sm{display:none}.pair{grid-template-columns:1fr}footer{padding:18px 16px 32px}
  .t th,.t td{padding:9px 10px}.tk{font-size:12.5px}
 }
+
+/* replay */
+.replay{background:var(--card);border-radius:16px;padding:18px 20px 14px;margin:6px 0 26px;box-shadow:0 1px 0 rgba(21,23,26,.04),0 8px 28px -18px rgba(21,23,26,.25)}
+.rp-skel{height:380px}
+.rp-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.eyebrow{margin:0;font:500 12.5px/1.2 "Plex Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.rp-tabs{display:flex;gap:4px}.rp-tabs button{border:1px solid var(--line);background:transparent;border-radius:999px;padding:4px 10px;font-size:13px;color:var(--ink2);cursor:pointer}
+.rp-tabs button[aria-selected=true]{background:var(--ink);color:#F6F4EF;border-color:var(--ink)}
+.rp-title{font-size:clamp(19px,2.3vw,25px);line-height:1.25;letter-spacing:-.02em;margin:10px 0 6px;font-weight:600;max-width:46ch}
+.rp-chart{margin:4px 0 10px}.rp-chart svg{width:100%;height:auto;display:block}
+.rp-clock{margin-left:auto;color:var(--ink);font-weight:600}
+.boom{fill:var(--risk)}.boom-ring{fill:none;stroke:var(--risk);stroke-width:2;opacity:.5}
+.rp-liq .boom-ring{animation:ring 1.2s ease-out 1}
+@keyframes ring{from{r:6;opacity:.9}to{r:26;opacity:0}}
+.boom-t{fill:var(--risk);font:600 12.5px "Inter Tight",sans-serif}
+.rp-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.rp-side{border-radius:12px;padding:12px 14px;background:#FBFAF7;border:1px solid var(--soft);transition:background .3s,border-color .3s}
+.rp-k{margin:0;color:var(--mute);font-size:13.5px}
+.rp-v{margin:2px 0 0;font:600 34px/1.1 "Inter Tight",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.rp-n{margin:2px 0 0;font-size:13.5px;color:var(--ink2)}
+.rp-liq .rp-side.perp{background:#FDF0EE;border-color:#F3C9C3}.rp-liq .rp-side.perp .rp-v{color:var(--risk)}
+.rp-done .rp-side.capped{background:#EAF5EF;border-color:#BFDCCB}.rp-done .rp-side.capped .rp-v{color:var(--safe)}
+.rp-src{margin:10px 0 0}
+.now-h{font-size:13px;font:500 12.5px/1.2 "Plex Mono",ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 10px}
+@media (max-width:720px){.replay{padding:14px 14px 12px;border-radius:14px}.rp-pair{grid-template-columns:1fr 1fr;gap:8px}.rp-v{font-size:26px}.rp-k,.rp-n{font-size:12.5px}.rp-skel{height:460px}}

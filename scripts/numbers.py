@@ -42,6 +42,7 @@ out = {
  "right_but_liquidated": {k: card["right_but_liquidated"][k] for k in ("period", "days", "all", "L10", "L20")},
  "right_but_liquidated_examples_sol": card["right_but_liquidated"]["sol_examples"],
  "onchain": onchain,
+ "replays": json.load(open(os.path.join(R, "data/derived/replays.json"))) if os.path.exists(os.path.join(R, "data/derived/replays.json")) else [],
 }
 json.dump(out, open(os.path.join(R, "numbers.json"), "w"), indent=1)
 print(json.dumps({k: out[k] for k in ("liquidation_odds",)}, indent=1)[:1500])
