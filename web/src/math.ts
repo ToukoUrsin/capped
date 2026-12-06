@@ -17,4 +17,11 @@ export function pTouch(S: number, B: number, s: number, tau: number) {
     : N((-x + nu * tau) / st) + Math.exp((2 * nu * x) / (s * s)) * N((-x - nu * tau) / st);
   return Math.min(1, Math.max(0, p));
 }
+/** Round-1 fix: the raw barrier odds were too low under 5% (fat tails). Platt scaling fit on Jan-May 2026 only,
+ * tested on Jun 1 - Dec 5 2026 (data/evaluate_recal.py -> data/derived/recal.json). */
+export const RECAL = { a: -0.724993, b: 0.575792 };
+export function pCard(raw: number) {
+  const p = Math.min(Math.max(raw, 1e-5), 1 - 1e-5);
+  return 1 / (1 + Math.exp(-(RECAL.a + RECAL.b * Math.log(p / (1 - p)))));
+}
 export const liqPrice = (S: number, L: number, side: "long" | "short") => (side === "long" ? S * (1 - 1 / L + MM) : S * (1 + 1 / L - MM));

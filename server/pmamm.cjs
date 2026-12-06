@@ -106,4 +106,33 @@ async function fund(owner, { sol = 0.01, usdc = 25 } = {}) {
   return sendAndConfirmTransaction(conn, tx, [kp], { commitment: "confirmed" });
 }
 
-module.exports = { listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };
+/** Keep a pool in line with Kalshi: the builder trades it toward Kalshi's mid in small steps (a keeper arbitrage, test money).
+ * Step size adapts to how much the last step moved the price, because pm-AMM liquidity shrinks toward expiry. */
+const syncing = new Map();
+async function syncPrice(pda, target, { tol = 0.015, maxUsdc = 30, maxSteps = 8 } = {}) {
+  if (syncing.has(pda)) return syncing.get(pda);
+  const p = (async () => {
+    const { client: c, kp } = client();
+    if (!kp) throw new Error("builder wallet not configured");
+    const key = new PublicKey(pda);
+    const read = async () => state(await c.program.account.market.fetch(key));
+    let s = await read(); const from = s.price; let spent = 0, slope = 0.01; const sigs = [];
+    for (let i = 0; i < maxSteps && spent < maxUsdc; i++) {
+      if (s.resolved || s.endTs - Date.now() / 1000 < 300) break;
+      const gap = target - s.price;
+      if (Math.abs(gap) <= tol) break;
+      const amt = Math.max(0.2, Math.min(maxUsdc - spent, (Math.abs(gap) / slope) * 0.7, 10));
+      const sig = await c.send.swap(key, gap > 0 ? "usdcToYes" : "usdcToNo", Math.round(amt * 1e6), 0);
+      sigs.push(sig); spent += amt;
+      const s2 = await read();
+      const moved = Math.abs(s2.price - s.price);
+      if (moved > 1e-4) slope = moved / amt;
+      s = s2;
+    }
+    return { pda, target, from, to: s.price, spentUsdc: Math.round(spent * 100) / 100, signatures: sigs };
+  })().finally(() => syncing.delete(pda));
+  syncing.set(pda, p);
+  return p;
+}
+
+module.exports = { syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };

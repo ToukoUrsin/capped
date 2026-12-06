@@ -19,13 +19,16 @@ Liquidation odds, checked on real price paths (labels are what the price really 
 
 | Period | Windows | Card (Brier) | 30-day base rate | Kalshi-implied | Card minus base rate, 95% CI |
 |---|---|---|---|---|---|
-LIQ_ROWS
+| Jun-Sep 2026 (raw odds) | 8,088 | 0.00731 | 0.00810 | 0.00748 | −0.00154 to 0.00005 |
+| Oct-Dec 2026 (raw odds) | 4,776 | 0.01583 | 0.01645 | 0.01702 | −0.00194 to 0.00067 |
+| Jan-May 2026 (raw odds) | 16,800 | 0.01179 | 0.01247 | – | −0.00182 to 0.00021 |
+| **Jun 1 – Dec 5 2026 (recalibrated, fit on Jan–May only)** | 14,440 | **0.01078** | 0.01133 | – | **−0.00108 to −0.00004** |
 
-- **Calibration:** on CAL_N windows in 2026 the card expected CAL_SAID liquidations; CAL_HAPPENED happened. It is too low when it says under 5% and somewhat high above 15% (table on the Proof page).
-- **Not a proven improvement:** the card scored better than the 30-day base rate in all three periods, but no 95% interval excludes zero. Against odds implied by Kalshi's own ladder it is a tie.
-- **What did not hold up** (kept out of the app): a 95% worst-move band (WM_IMP% lower loss than 30-day history on WM_N windows in 2024, not significant, crossed WM_BREACH% of the time instead of 5%); volatility-scaled leverage (not significant); five ways of beating Kalshi's own prices (all ties). So the contract is opened at Kalshi's price, not at "our" price.
+- **Calibration (recalibrated card, test months only):** on 14,480 windows from Jun 1 to Dec 5 2026 the card expected 191 liquidations; 176 happened. The raw barrier odds (all of 2026) expected 358 where 408 happened and were far too low under 5%, so a two-number Platt scaling (a = -0.724993, b = 0.575792) was fit on Jan–May 2026 and tested on the months after. Table on the Proof page.
+- **Against the simple answer:** the recalibrated card beats the trailing 30-day base rate on months it never saw, and the 95% interval excludes zero; the edge is small (Brier about 5% lower). The raw odds were better in all three periods but never significantly. Against odds implied by Kalshi's own ladder: a tie. Leverage above 20× was not in any test.
+- **What did not hold up** (kept out of the app): a 95% worst-move band (5.3% lower loss than 30-day history on 10,080 windows in 2024, not significant, crossed 8.5% of the time instead of 5%); volatility-scaled leverage (not significant); five ways of beating Kalshi's own prices (all ties). So the contract is opened at Kalshi's price, not at "our" price.
 
-Reproduce: the raw data is fetched from public APIs (`python3 data/fetch.py kalshi`, `data/fetch.py` for Coinbase), then `python3 data/evaluate_baserate.py`, `python3 data/evaluate_liq_fresh.py`, `python3 data/stats_card.py`, `node scripts/audit.mjs`, `python3 scripts/numbers.py`.
+Reproduce: the raw data is fetched from public APIs (`python3 data/fetch.py kalshi`, `data/fetch.py` for Coinbase), then `python3 data/evaluate_baserate.py`, `python3 data/evaluate_liq_fresh.py`, `python3 data/stats_card.py`, `python3 data/evaluate_recal.py`, `node scripts/audit.mjs`, `python3 scripts/numbers.py`.
 
 ## Why Solana
 

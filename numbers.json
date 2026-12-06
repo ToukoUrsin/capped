@@ -18,7 +18,32 @@
   ]
  },
  "liquidation_odds": {
-  "method": "chance the price touches your liquidation price before 5 pm ET: barrier formula, zero drift, volatility = last 24 h of 1-minute Coinbase prices",
+  "method": "chance the price touches your liquidation price before 5 pm ET: barrier formula, zero drift, volatility = last 24 h of 1-minute Coinbase prices, then recalibrated (see recalibrated)",
+  "recalibrated": {
+   "method": "Platt scaling on the barrier odds: p = 1/(1+exp(-(a + b*logit(p_raw)))), a and b fit on Jan-May 2026 only (chosen after round-1 review said the raw odds were too low under 5%)",
+   "a": -0.724993,
+   "b": 0.575792,
+   "fit_period": "2026-01-12..2026-05-31",
+   "fit_windows": 16800,
+   "test": {
+    "period": "2026-06-01..2026-12-05",
+    "windows": 14480,
+    "days": 187,
+    "brier_card": 0.01078,
+    "brier_base_rate": 0.01133,
+    "brier_raw": 0.01088,
+    "ci_card_minus_base_rate": [
+     -0.00108,
+     -4e-05
+    ],
+    "ci_raw_minus_base_rate": [
+     -0.00109,
+     0.0002
+    ],
+    "windows_with_base_rate": 14440
+   },
+   "verdict": "On Jun 1 - Dec 5 2026, months the fit never saw, the card scored better than the 30-day base rate and the 95% interval excludes zero. The edge is small (Brier about 5% lower)."
+  },
   "baseline": "trailing 30-day base rate of liquidations for the same asset, leverage, side and horizon",
   "tests": [
    {
@@ -70,8 +95,51 @@
     "ci_app_minus_kalshi": null
    }
   ],
-  "verdict": "The app's odds scored better than the base rate in all three periods, but no 95% interval excludes zero: not a proven improvement. Against odds implied by Kalshi's own ladder: a tie.",
+  "verdict": "Before recalibration (tests below): better than the base rate in all three periods, but no 95% interval excluded zero. Against odds implied by Kalshi's own ladder: a tie.",
   "calibration": {
+   "period": "2026-06-01..2026-12-05",
+   "windows": 14480,
+   "said_total": 191.4,
+   "happened_total": 176,
+   "buckets": [
+    {
+     "lo": 0,
+     "hi": 0.01,
+     "n": 12267,
+     "said": 0.0009,
+     "happened": 0.0017
+    },
+    {
+     "lo": 0.01,
+     "hi": 0.05,
+     "n": 979,
+     "said": 0.026,
+     "happened": 0.0245
+    },
+    {
+     "lo": 0.05,
+     "hi": 0.15,
+     "n": 892,
+     "said": 0.0916,
+     "happened": 0.0729
+    },
+    {
+     "lo": 0.15,
+     "hi": 0.35,
+     "n": 334,
+     "said": 0.2093,
+     "happened": 0.1856
+    },
+    {
+     "lo": 0.35,
+     "hi": 1,
+     "n": 8,
+     "said": 0.3628,
+     "happened": 0.5
+    }
+   ]
+  },
+  "calibration_raw": {
    "period": "2026-01-02..2026-12-05",
    "windows": 31280,
    "said_total": 358.4,

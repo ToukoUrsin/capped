@@ -56,7 +56,15 @@ async function mirror(asset, ticker) {
   const m = lad.markets.find((x) => x.ticker === ticker);
   if (!m) throw Object.assign(new Error("that Kalshi contract is not in today's 5 pm ET ladder"), { status: 400 });
   const existing = (await devnetMarkets()).find((d) => tickerOf(d) === ticker);
-  if (existing) return { ...existing, reused: true };
+  if (existing) {
+    // A visitor is about to trade a pool that may have drifted: pull it back to Kalshi's mid first (test money, builder wallet).
+    if (m.quoted && !existing.resolved && Math.abs(existing.price - m.mid) > 0.03) {
+      const r = await pm.syncPrice(existing.pda, m.mid).catch((e) => ({ error: e.message }));
+      forget("devnet");
+      return { ...existing, price: r.to ?? existing.price, reused: true, synced: r };
+    }
+    return { ...existing, reused: true };
+  }
   if (!m.quoted) throw Object.assign(new Error("Kalshi has no two-sided quote on that contract right now, so there is no price to open at"), { status: 400 });
   if (creating.has(ticker)) return creating.get(ticker);
   const bb = await pm.builderBalances().catch(() => null);
@@ -86,7 +94,20 @@ async function keeper() {
       opened.push(await mirror(asset, atm.ticker));
     } catch (e) { opened.push({ asset, error: e.message }); }
   }
-  return { resolved, opened, builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
+  // Keep every open pool within ~2¢ of Kalshi's mid.
+  const synced = [];
+  for (const d of await devnetMarkets()) {
+    if (d.resolved || d.endTs - Date.now() / 1000 < 600) continue;
+    const asset = assetOfTicker(tickerOf(d)); if (!asset) continue;
+    try {
+      const lad = await ladder(asset);
+      const km = lad.markets.find((x) => x.ticker === tickerOf(d));
+      if (!km?.quoted || Math.abs(d.price - km.mid) <= 0.02) continue;
+      synced.push(await pm.syncPrice(d.pda, km.mid));
+    } catch (e) { synced.push({ pda: d.pda, error: e.message }); }
+  }
+  if (synced.length) forget("devnet");
+  return { resolved, opened, synced, builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
 }
 
 async function marketsView() {
@@ -116,9 +137,9 @@ async function fundVisitor(wallet, ip) {
   const b = await pm.balancesOf(wallet);
   if (b.usdc >= 10 && b.sol >= 0.003) return { funded: false, reason: "already has test funds", balances: b };
   const bb = await pm.builderBalances().catch(() => null);
-  if (bb && (bb.sol < 0.02 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's own wallet are both out of test funds right now. Try again in an hour."), { status: 503 });
+  if (bb && (bb.sol < 0.012 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's own wallet are both out of test funds right now. Try again in an hour."), { status: 503 });
   fundLog.set(key, Date.now());
-  const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.01 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
+  const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.007 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
   return { funded: true, signature: sig, balances: await pm.balancesOf(wallet) };
 }
 

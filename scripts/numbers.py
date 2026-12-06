@@ -5,7 +5,7 @@ data/onchain.json (scripts/audit.mjs reads the devnet markets and Kalshi results
 import json, os
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = lambda f: json.load(open(os.path.join(R, "data", "derived", f)))
-base, fresh, lev, rng, card = D("baserate.json"), D("fresh.json"), D("leverage_2025.json"), D("range_2024.json"), D("card_stats.json")
+base, fresh, lev, rng, card, rc = D("baserate.json"), D("fresh.json"), D("leverage_2025.json"), D("range_2024.json"), D("card_stats.json"), D("recal.json")
 oc_path = os.path.join(R, "data", "onchain.json")
 onchain = json.load(open(oc_path)) if os.path.exists(oc_path) else None
 r5 = lambda x: round(x, 5)
@@ -22,15 +22,25 @@ liq_tests = [
    "ci_app_minus_base_rate": ci(fresh["ci_method_minus_base"]), "ci_app_minus_kalshi": None},
 ]
 cal = card["calibration"]
+rt = rc["test"]
+recal = {"method": "Platt scaling on the barrier odds: p = 1/(1+exp(-(a + b*logit(p_raw)))), a and b fit on Jan-May 2026 only (chosen after round-1 review said the raw odds were too low under 5%)",
+  "a": round(rc["a"], 6), "b": round(rc["b"], 6), "fit_period": rc["train"]["period"], "fit_windows": rc["train"]["n"],
+  "test": {"period": rt["period"], "windows": rt["n"], "days": rt["days"], "brier_card": r5(rt["brier_cal_on_base_rows"]), "brier_base_rate": r5(rt["brier_base"]),
+           "brier_raw": r5(rt["brier_raw_on_base_rows"]), "ci_card_minus_base_rate": ci(rt["ci_cal_minus_base"]), "ci_raw_minus_base_rate": ci(rt["ci_raw_minus_base"]), "windows_with_base_rate": rt["n_with_base"]},
+  "verdict": "On Jun 1 - Dec 5 2026, months the fit never saw, the card scored better than the 30-day base rate and the 95% interval excludes zero. The edge is small (Brier about 5% lower)."}
+cal_new = {"period": rt["period"], "windows": rt["n"], "said_total": round(rt["said_cal"], 1), "happened_total": rt["happened"],
+  "buckets": [{"lo": b["lo"], "hi": b["hi"], "n": b["n"], "said": round(b["said"], 4), "happened": round(b["happened"], 4)} for b in rt["buckets_cal"]]}
 out = {
  "generated_from": "scripts/numbers.py on data/derived/*.json and data/onchain.json",
  "assumptions": {"maintenance_margin": 0.005, "fees_funding_in_perp": False, "horizons_h": [24, 12, 6, 3, 1], "leverages_tested": [3, 5, 10, 20]},
  "liquidation_odds": {
-   "method": "chance the price touches your liquidation price before 5 pm ET: barrier formula, zero drift, volatility = last 24 h of 1-minute Coinbase prices",
+   "method": "chance the price touches your liquidation price before 5 pm ET: barrier formula, zero drift, volatility = last 24 h of 1-minute Coinbase prices, then recalibrated (see recalibrated)",
+   "recalibrated": recal,
    "baseline": "trailing 30-day base rate of liquidations for the same asset, leverage, side and horizon",
    "tests": liq_tests,
-   "verdict": "The app's odds scored better than the base rate in all three periods, but no 95% interval excludes zero: not a proven improvement. Against odds implied by Kalshi's own ladder: a tie.",
-   "calibration": {"period": cal["period"], "windows": cal["n"], "said_total": round(cal["said_total"], 1), "happened_total": cal["happened_total"],
+   "verdict": "Before recalibration (tests below): better than the base rate in all three periods, but no 95% interval excluded zero. Against odds implied by Kalshi's own ladder: a tie.",
+   "calibration": cal_new,
+   "calibration_raw": {"period": cal["period"], "windows": cal["n"], "said_total": round(cal["said_total"], 1), "happened_total": cal["happened_total"],
      "buckets": [{"lo": b["lo"], "hi": b["hi"], "n": b["n"], "said": round(b["said"], 4), "happened": round(b["happened"], 4)} for b in cal["buckets"]]},
  },
  "worst_move": {"period": rng["period"], "windows": rng["n"], "days": rng["days"], "pinball_app": r5(rng["pinball_method"]), "pinball_history": r5(rng["pinball_base"]),

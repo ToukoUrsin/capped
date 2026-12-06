@@ -1,4 +1,4 @@
-import { pTouch, liqPrice } from "./math";
+import { pTouch, pCard, liqPrice } from "./math";
 import { mountReplay } from "./replay";
 import { wallData, wallHtml } from "./wall";
 
@@ -118,7 +118,7 @@ function render() {
 
 // ------------------------------------------------------------------ trade
 function contractFor(c: Card, side: Side) {
-  const q = c.ladder.markets.filter((m) => m.quoted && m.mid! >= 0.08 && m.mid! <= 0.92);
+  const q = c.ladder.markets.filter((m) => m.quoted && m.mid! >= 0.04 && m.mid! <= 0.96);
   if (!q.length) return null;
   let i = q.reduce((bi, m, k) => (Math.abs(m.strike - c.spot) < Math.abs(q[bi].strike - c.spot) ? k : bi), 0);
   i = Math.max(0, Math.min(q.length - 1, i + st.strikeShift));
@@ -175,12 +175,12 @@ function renderTrade() {
 function tradeBody(c: Card) {
   const h = hoursLeft(c), tau = h / 8760;
   const liq = liqPrice(c.spot, st.lev, st.side);
-  const p = pTouch(c.spot, liq, c.rv!, tau);
+  const p = pCard(pTouch(c.spot, liq, c.rv!, tau));
   const move = (liq / c.spot - 1) * 100;
   const k = contractFor(c, st.side);
   const stake = st.stake;
   const cal = st.numbers?.liquidation_odds?.calibration;
-  const calLine = cal ? "Checked on " + cal.windows.toLocaleString("en-US") + " real 2026 windows at 3–20×: it expected " + Math.round(cal.said_total) + " liquidations, " + cal.happened_total + " happened." + (st.lev > 20 ? " " + st.lev + "× was not in that check." : "") : "";
+  const calLine = cal ? "Tested on " + cal.windows.toLocaleString("en-US") + " real windows at 3–20× (Jun–Dec 2026) it was not fit on: it expected " + Math.round(cal.said_total) + " liquidations, " + cal.happened_total + " happened." + (st.lev > 20 ? " " + st.lev + "× was not in that check." : "") : "";
   const perp = '<article class="ticket perp"><h2>Perp, ' + st.lev + "× " + st.side + '</h2><p class="big risk">' + pctTxt(p) + '</p><p class="cap1">chance you are liquidated before 5 pm ET</p>' +
     '<dl><div><dt>Liquidated at</dt><dd>' + strikeTxt(liq) + ' <small>' + (move > 0 ? "+" : "−") + Math.abs(move).toFixed(1) + "% from now</small></dd></div><div><dt>If that happens</dt><dd>you lose the $" + stake.toLocaleString("en-US") + " margin, even if " + esc(c.asset) + " comes back by 5 pm</dd></div></dl>" +
     '<p class="fine">From how much ' + esc(c.asset) + " moved in the last 24 h. " + esc(calLine) + ' <a href="/proof" data-nav>Proof</a></p></article>';
@@ -188,7 +188,7 @@ function tradeBody(c: Card) {
   if (!k) capped = '<article class="ticket capped"><h2>Capped</h2><p class="note">' + ((c.ladder as any).unavailable ? "Kalshi's prices did not load just now. They refresh every 30 seconds; try again shortly." : "No Kalshi strike near the price has a two-sided quote right now.") + "</p></article>";
   else {
     const n = stake / k.price, word = k.buy === "yes" ? "at or above" : "below";
-    capped = '<article class="ticket capped"><h2>Capped, same direction</h2><p class="big safe">$' + stake.toLocaleString("en-US") + '</p><p class="cap1">the most you can lose. No liquidation: only the 5 pm price counts.</p>' +
+    capped = '<article class="ticket capped"><h2>Capped: same view, a 5 pm contract</h2><p class="big safe">$' + stake.toLocaleString("en-US") + '</p><p class="cap1">the most you can lose. No liquidation: only the 5 pm price counts. A different bet from the perp: on the wrong side of the strike at 5 pm, you lose the whole stake.</p>' +
       '<dl><div><dt>Pays</dt><dd>' + usd0(n) + " if " + esc(c.asset) + " is " + word + ' <span class="strike"><button class="step" data-shift="-1" aria-label="Lower strike"' + (k.idx === 0 ? " disabled" : "") + ">" + ICON.l + "</button>" + strikeTxt(k.m.strike) + '<button class="step" data-shift="1" aria-label="Higher strike"' + (k.idx === k.n - 1 ? " disabled" : "") + ">" + ICON.r + "</button></span> at 5 pm ET</dd></div>" +
       "<div><dt>Price</dt><dd>" + cents(k.price) + " per $1 payout on Kalshi " + ext(c.ladder.event!.url, '<span class="tk">' + esc(k.m.ticker) + "</span>") + "</dd></div></dl>" +
       (n > k.m.volume ? '<p class="fine">Kalshi has traded ' + Math.round(k.m.volume).toLocaleString("en-US") + " of these contracts today. Buying " + Math.round(n).toLocaleString("en-US") + " there would move the price, so a real fill would cost more than " + cents(k.price) + ".</p>" : "") +
@@ -261,10 +261,12 @@ async function prepare() {
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || "server error");
     Object.assign(dev, { pda: j.pda, seed: j.initialPriceBps, endTs: j.endTs, resolved: j.resolved, winner: j.winner });
-    dev.log.push(j.reused ? { text: "Market already open on devnet for this contract.", acc: j.pda } : { text: "Opened the market at Kalshi's price, " + Math.round(j.initialPriceBps / 100) + "¢.", sig: j.signature || undefined, acc: j.pda });
+    dev.log.push(j.reused ? { text: "Market already open on devnet for this contract.", acc: j.pda } : { text: "Opened the market at Kalshi's mid price, " + Math.round(j.initialPriceBps / 100) + "¢.", sig: j.signature || undefined, acc: j.pda });
+    if (j.synced?.signatures?.length) dev.log.push({ text: "Pool had drifted; our keeper traded it back toward Kalshi's mid (" + Math.round(j.synced.from * 100) + "¢ → " + Math.round(j.synced.to * 100) + "¢, test money).", sig: j.synced.signatures[j.synced.signatures.length - 1] });
     dev.busy = "Setting up a test wallet in this browser…"; renderTrade();
     const w = await walletP;
     dev.wallet = w.address; dev.usdc = w.balances.usdc;
+    if (w.faucetSig) dev.log.push({ text: "Test mUSDC from the pm-AMM faucet.", sig: w.faucetSig });
     if (w.funded) dev.log.push({ text: "Test wallet funded (" + w.funded + ").", sig: w.sig });
     dev.busy = "";
     await refresh();
@@ -288,10 +290,12 @@ async function buy(side: "yes" | "no") {
   try {
     const x = await devnetMod();
     const t0 = performance.now();
+    const before = dev.pos[side];
     const r = await x.buy(dev.pda, side, 5);
     const secs = (performance.now() - t0) / 1000;
-    dev.log.push({ text: "Bought " + r.tokens.toFixed(2) + " " + side.toUpperCase() + " for 5 mUSDC, confirmed in " + secs.toFixed(1) + " s.", sig: r.signature });
     dev.busy = ""; await refresh();
+    const got = dev.pos[side] - before > 0 ? dev.pos[side] - before : r.tokens;
+    dev.log.push({ text: "Bought " + got.toFixed(2) + " " + side.toUpperCase() + " for 5 mUSDC (average " + Math.round((5 / got) * 100) + "¢), confirmed in " + secs.toFixed(1) + " s.", sig: r.signature });
   } catch (e) { dev.busy = ""; dev.err = (await devnetMod()).friendlyError(e); }
   renderTrade();
 }
@@ -309,12 +313,12 @@ function sheetHtml(c: Card) {
   if (!k) return "";
   const q = esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
   const step = (n: number, done: boolean, title: string, body: string) => '<li class="' + (done ? "done" : "") + '"><span class="dot">' + (done ? ICON.ok : n) + "</span><div><b>" + title + "</b>" + body + "</div></li>";
-  const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.ticker) + "</span>, opened at " + Math.round(dev.seed / 100) + "¢. " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's price.</p>";
+  const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.ticker) + "</span>, opened at " + Math.round(dev.seed / 100) + "¢. " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's mid price.</p>";
   const s2 = dev.wallet ? '<p>A test wallet in this browser ' + ext(solscan("account", dev.wallet), '<span class="mono">' + dev.wallet.slice(0, 4) + "…" + dev.wallet.slice(-4) + "</span>") + (dev.usdc != null ? " holds " + dev.usdc.toFixed(2) + " mUSDC (test money)." : "") + "</p>" : "<p>No extension, no seed phrase: a devnet wallet is made here and funded with test mUSDC.</p>";
   const held = dev.pos.yes || dev.pos.no ? '<p class="held">You hold ' + [dev.pos.yes ? dev.pos.yes.toFixed(2) + " YES" : "", dev.pos.no ? dev.pos.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ") + ".</p>" : "";
   const yesNow = dev.price != null ? (k.buy === "yes" ? dev.price : 1 - dev.price) : null;
   const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + " (Kalshi " + cents(k.price) + "). " : "") + "</p>" +
-    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · 5 mUSDC</button>" + held;
+    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · 5 mUSDC</button>" + '<p class="fine">Test size: 5 mUSDC into a 50 mUSDC pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
   const s4 = dev.resolved ? "<p>Resolved <b>" + esc(String(dev.winner).toUpperCase()) + "</b>, the same as Kalshi's official result.</p>" + ((k.buy === "yes" ? dev.pos.yes : dev.pos.no) && dev.winner === k.buy ? '<button class="primary" data-claim' + (dev.busy ? " disabled" : "") + ">Claim winnings</button>" : "")
     : "<p>At 5 pm ET Kalshi settles. Our keeper writes the same result on-chain; winners claim 1 mUSDC per token. " + '<a href="/markets" data-nav>Past markets</a></p>';
   const log = dev.log.map((l) => "<li>" + esc(l.text) + (l.sig ? " " + ext(solscan("tx", l.sig), "tx") : "") + "</li>").join("");
@@ -408,14 +412,15 @@ function proofHtml() {
   const ocHtml = oc ? '<p class="lede"><b>' + oc.markets + "</b> real Kalshi contracts opened on Solana devnet, <b>" + oc.resolved + "</b> resolved on-chain, <b>" + oc.matches + "</b> of " + oc.resolved + " the same as Kalshi's official result; " + oc.transactions + " transactions in total. " + '<a href="/markets" data-nav>See every one</a></p>' : "";
   const wm = n.worst_move, rb = n.right_but_liquidated;
   return '<section class="wrap"><h1>Proof</h1>' + ocHtml +
-    '<h2>Are the liquidation odds right?</h2><p class="lede">On ' + cal.windows.toLocaleString("en-US") + " real windows in 2026 (SOL, BTC, ETH; 3× to 20×; 1 to 24 hours before 5 pm ET) the card expected <b>" + Math.round(cal.said_total) + "</b> liquidations and <b>" + cal.happened_total + "</b> happened. It is too low when it says under 5%, and a bit high above 15%.</p><div class=\"pair\">" + calSvg +
+    '<h2>Are the liquidation odds right?</h2><p class="lede">On ' + cal.windows.toLocaleString("en-US") + " real windows from Jun 1 to Dec 5, 2026 (SOL, BTC, ETH; 3× to 20×; 1 to 24 hours before 5 pm ET), months the card's fit never saw, it expected <b>" + Math.round(cal.said_total) + "</b> liquidations and <b>" + cal.happened_total + "</b> happened. Before recalibration it said " + Math.round(lo.calibration_raw.said_total) + " where " + lo.calibration_raw.happened_total + " happened (" + lo.calibration_raw.windows.toLocaleString("en-US") + " windows, all of 2026) and was far too low under 5%.</p><div class=\"pair\">" + calSvg +
     '<div class="scroll"><table class="t"><thead><tr><th>Card said</th><th>Windows</th><th>Average said</th><th>Happened</th></tr></thead><tbody>' + calRows + "</tbody></table></div></div>" +
     "<h2>Is it better than the simple answer?</h2><p>Simple answer: how often the same position was liquidated over the last 30 days. Score: Brier, lower is better; interval is a 95% bootstrap by day.</p>" +
+    '<p class="lede">Recalibrated card, fit on ' + esc(fmtRange(lo.recalibrated.fit_period)) + ' only, tested on ' + esc(fmtRange(lo.recalibrated.test.period)) + ': Brier <b>' + lo.recalibrated.test.brier_card.toFixed(5) + "</b> vs " + lo.recalibrated.test.brier_base_rate.toFixed(5) + " for the 30-day rate; card minus rate " + minus(lo.recalibrated.test.ci_card_minus_base_rate[0]) + " to " + minus(lo.recalibrated.test.ci_card_minus_base_rate[1]) + ' (95%). ' + esc(lo.recalibrated.verdict) + '</p><p class="muted">Before recalibration:</p>' +
     '<div class="scroll"><table class="t"><thead><tr><th>Period</th><th class="hide-sm">Windows</th><th>Card</th><th>30-day rate</th><th class="hide-sm">Kalshi-implied</th><th>Card minus rate, 95%</th></tr></thead><tbody>' + tRows + "</tbody></table></div>" +
     '<p class="verdict">' + esc(lo.verdict) + "</p>" +
     "<h2>What we tried that did not hold up</h2><ul class=\"plain\"><li>A “95% worst move before 5 pm” band: " + wm.improvement_pct + "% lower loss than 30-day history on " + wm.windows.toLocaleString("en-US") + " windows in " + esc(wm.period) + ", not significant, and the band was crossed " + (wm.breach_app * 100).toFixed(1) + "% of the time instead of 5%. Not shown in the app.</li>" +
     "<li>Volatility-scaled “safe leverage”: " + (n.safe_leverage.liq_rate_vol_scaled * 100).toFixed(2) + "% liquidations vs " + (n.safe_leverage.liq_rate_fixed_10x * 100).toFixed(2) + "% at a fixed 10× in " + esc(n.safe_leverage.period) + ", not significant.</li>" +
     "<li>Beating Kalshi's own prices (realised volatility, calibration, a second venue): ties on every test. That is why the contract is opened at Kalshi's price.</li>" +
     "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(fmtRange(rb.period)) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this. <a href=\"/wall\" data-nav>See all " + rb.all.liquidated + " liquidations</a></li></ul>" +
-    '<h2>Data</h2><ul class="plain"><li>Prices: Coinbase Exchange 1-minute candles. Contracts and results: Kalshi public API (KXSOLD, KXBTCD, KXETHD).</li><li>Labels are what the real price did, not ours. Assumptions: 0.5% maintenance margin, no fees or funding.</li><li>Reproduce: <span class="mono">python3 data/evaluate_baserate.py; python3 data/stats_card.py; python3 scripts/numbers.py</span></li></ul></section>';
+    '<h2>Data</h2><ul class="plain"><li>Prices: Coinbase Exchange 1-minute candles. Contracts and results: Kalshi public API (KXSOLD, KXBTCD, KXETHD).</li><li>Labels are what the real price did, not ours. Assumptions: 0.5% maintenance margin, no fees or funding.</li><li>Reproduce: <span class="mono">python3 data/evaluate_baserate.py; python3 data/stats_card.py; python3 data/evaluate_recal.py; python3 scripts/numbers.py</span></li></ul></section>';
 }

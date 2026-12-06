@@ -8,7 +8,7 @@ import { fetchMarkets, marketState, minOutput, quoteSwap } from "./pm-amm-helper
 const RPC = "https://api.devnet.solana.com";
 let conn: Connection | null = null;
 let client: PmAmmClient | null = null;
-let ready: Promise<{ address: string; balances: Balances; funded: string | null; sig?: string }> | null = null;
+let ready: Promise<{ address: string; balances: Balances; funded: string | null; sig?: string; faucetSig?: string }> | null = null;
 
 export const solscanTx = (sig: string) => `https://solscan.io/tx/${sig}?cluster=devnet`;
 export const solscanAcc = (a: string) => `https://solscan.io/account/${a}?cluster=devnet`;
@@ -28,7 +28,7 @@ export function wallet() {
       const j = await r.json();
       if (!r.ok || !j.funded) { if (balances.usdc >= 5 && balances.sol > 0.001) return { address: kp.publicKey.toBase58(), balances, funded: null }; throw new Error("Could not fund the test wallet: " + (j.error || j.reason || fund.reason)); }
       balances = await getBalances(conn, kp.publicKey);
-      return { address: kp.publicKey.toBase58(), balances, funded: fund.funded ? "mUSDC from the pm-AMM faucet, SOL for fees from Capped's devnet wallet" : "Capped's devnet wallet", sig: j.signature };
+      return { address: kp.publicKey.toBase58(), balances, funded: fund.funded ? "SOL for fees from Capped's devnet wallet" : "Capped's devnet wallet", sig: j.signature, faucetSig: fund.funded ? fund.signature : undefined };
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
