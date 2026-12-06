@@ -370,11 +370,37 @@ async function renderMarkets() {
   };
   root.innerHTML = shell('<section class="wrap"><h1>Every contract, end to end on Solana</h1><p class="lede">Each row is a real Kalshi “price at 5 pm ET” contract, opened as a pm-AMM market on Solana devnet at Kalshi\'s price, then resolved on-chain to Kalshi\'s official result.</p>' +
     (err ? '<div class="note bad">' + esc(err) + "</div>" : "") +
-    (ms.length ? '<p class="tally"><b>' + ms.length + "</b> markets · <b>" + done.length + "</b> resolved · <b>" + match + "</b> of " + done.length + " match Kalshi</p>" : err ? "" : '<div class="note">No markets yet. <a href="/" data-nav>Open one from the Trade page</a>.</div>') +
+    (ms.length ? '<p class="tally"><b>' + ms.length + "</b> markets · <b>" + done.length + "</b> resolved · <b>" + match + "</b> of " + done.length + " match Kalshi</p><div id=\"mine\"></div>" : err ? "" : '<div class="note">No markets yet. <a href="/" data-nav>Open one from the Trade page</a>.</div>') +
     (ms.length ? '<div class="scroll"><table class="mk"><thead><tr><th>Contract</th><th>Opened at</th><th>Result</th><th></th></tr></thead><tbody>' + ms.map(row).join("") + "</tbody></table></div>" : "") +
     '<h2>How it works</h2><ul class="plain"><li><b>Program:</b> pm-AMM by PREDICT ' + ext(solscan("account", j?.programId || "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"), "GV1F…N16y") + ", a prediction-market AMM whose liquidity tightens as 5 pm gets closer, built for exactly this kind of price-by-a-deadline question.</li>" +
     "<li><b>Resolution:</b> after 5 pm ET our keeper reads Kalshi's result for the ticker stored in the market's on-chain name and resolves the market. The market's authority is our builder wallet, so this is a trusted keeper, not an oracle.</li>" +
     "<li><b>Why Solana:</b> the perp you would open (Phoenix, Drift and others) is already on Solana; the capped contract sits next to it in the same wallet, trades confirm in seconds and cost a fraction of a cent.</li></ul></section>");
+  if (localStorage.getItem("capped-burner") && ms.length) mine(ms).catch(() => {});
+}
+
+// This browser's test wallet on /markets: what it holds in each market, and a claim button once a market resolves its way.
+const claims: Record<string, { sig: string; usdc: number }> = (() => { try { return JSON.parse(localStorage.getItem("capped-claims") || "{}"); } catch { return {}; } })();
+async function mine(ms: any[]) {
+  const el = () => root.querySelector<HTMLElement>("#mine");
+  const x = await devnetMod();
+  const { address, out } = await x.holdings(ms.map((m) => m.pda));
+  if (route() !== "/markets" || !el()) return;
+  const rows = ms.filter((m) => out[m.pda].yes > 0 || out[m.pda].no > 0 || claims[m.pda]).map((m) => {
+    const h = out[m.pda], held = [h.yes ? h.yes.toFixed(2) + " YES" : "", h.no ? h.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ");
+    const win = m.resolved ? (m.winner === "yes" ? h.yes : h.no) : 0;
+    let s = "";
+    if (claims[m.pda]) s = "Claimed " + claims[m.pda].usdc.toFixed(2) + " mUSDC " + ext(solscan("tx", claims[m.pda].sig), "tx");
+    else if (!m.resolved) s = "You hold " + held + ". Open until 5\u00a0pm ET.";
+    else if (win > 0) s = "You hold " + held + ". Resolved " + String(m.winner).toUpperCase() + ': <button class="primary small" data-claimpda="' + esc(m.pda) + '" data-amt="' + win + '">Claim ' + win.toFixed(2) + " mUSDC</button>";
+    else s = "You held " + held + ". Resolved " + String(m.winner).toUpperCase() + ": this stake is lost, nothing more.";
+    return "<li><b>" + esc(m.question) + "</b> " + s + "</li>";
+  });
+  el()!.innerHTML = rows.length ? '<div class="mine"><h2>Your test wallet in this browser</h2><p class="small muted">' + ext(solscan("account", address), '<span class="mono">' + address.slice(0, 4) + "…" + address.slice(-4) + "</span>") + ' · devnet, test money</p><ul class="plain">' + rows.join("") + '</ul><p class="mine-msg small" role="status"></p></div>' : "";
+  el()!.querySelectorAll<HTMLButtonElement>("[data-claimpda]").forEach((b) => (b.onclick = async () => {
+    const pda = b.dataset.claimpda!, amt = Number(b.dataset.amt); b.disabled = true; b.textContent = "Claiming…";
+    try { const sig = await x.claimQuiet(pda); claims[pda] = { sig, usdc: amt }; localStorage.setItem("capped-claims", JSON.stringify(claims)); mine(ms); }
+    catch (e) { b.disabled = false; b.textContent = "Claim"; const m = el()?.querySelector(".mine-msg"); if (m) m.textContent = x.friendlyError(e); }
+  }));
 }
 
 // ------------------------------------------------------------------ wall

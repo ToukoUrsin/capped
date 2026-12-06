@@ -86,3 +86,18 @@ export function friendlyError(e: unknown): string {
   if (/blockhash|expired/i.test(s)) return "Devnet was slow and the transaction expired. Try again.";
   return s.length > 180 ? s.slice(0, 180) + "…" : s;
 }
+
+/** Read-only: this browser's existing test wallet and its YES/NO tokens in the given markets. Never creates or funds a wallet. */
+function quiet() {
+  if (!conn) conn = new Connection(RPC, "confirmed");
+  if (!client) client = createBurnerClient(conn, loadOrCreateBurner());
+  return { conn, client, kp: loadOrCreateBurner() };
+}
+export async function holdings(pdas: string[]) {
+  const q = quiet(), owner = q.kp.publicKey;
+  const read = (mint: PublicKey) => q.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, owner)).then((b) => Number(b.value.uiAmount ?? 0)).catch(() => 0);
+  const out: Record<string, { yes: number; no: number }> = {};
+  await Promise.all(pdas.map(async (p) => { const mk = new PublicKey(p); const [yes, no] = await Promise.all([read(q.client.yesMint(mk)), read(q.client.noMint(mk))]); out[p] = { yes, no }; }));
+  return { address: owner.toBase58(), out };
+}
+export async function claimQuiet(pda: string) { return quiet().client.send.claimWinnings(new PublicKey(pda)); }
