@@ -142,13 +142,20 @@ function chart(c: Card, liq: number, strike: number | null) {
   const line = pts.map((p, k) => (k ? "L" : "M") + X(p[0]).toFixed(1) + "," + Y(p[1]).toFixed(1)).join(" ");
   const last = pts[pts.length - 1];
   const hrs = (t1 - t0) / 3600;
-  const ticks = (narrow ? [0, 8, 16] : [0, 6, 12, 18]).map((h) => t0 + h * 3600).filter((t) => t < tNow - 3600).map((t) => '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="' + (X(t) < 30 ? "start" : "middle") + '">' + new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" }) + "</text>").join("");
+  const ticks = (narrow ? [0, 8, 16] : [0, 6, 12, 18]).map((h) => t0 + h * 3600).filter((t) => t < tNow - 3600 && (!c.ladder.event || Math.abs(X(t) - X(tEnd)) > 44)).map((t) => '<text x="' + X(t) + '" y="' + (H - 8) + '" text-anchor="' + (X(t) < 30 ? "start" : "middle") + '">' + new Date(t * 1000).toLocaleTimeString("en-US", { hour: "numeric", timeZone: "America/New_York" }) + "</text>").join("");
   const fut = '<rect x="' + X(tNow) + '" y="' + T + '" width="' + (X(t1) - X(tNow)) + '" height="' + (H - T - B) + '" class="fut"/>';
   const end = c.ladder.event ? '<line x1="' + X(tEnd) + '" x2="' + X(tEnd) + '" y1="' + T + '" y2="' + (H - B) + '" class="five"/><text x="' + X(tEnd) + '" y="' + (H - 8) + '" text-anchor="middle" class="fivel">5 pm ET</text>' : "";
-  const lab = (y: number, txt: string, cls: string) => '<text x="' + (W - R + 6) + '" y="' + (y + 4) + '" class="' + cls + '">' + txt + "</text>";
-  const liqLine = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(liq) + '" y2="' + Y(liq) + '" class="liq"/>' + lab(Y(liq), strikeTxt(liq), "liql");
-  const kLine = strike ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(strike) + '" y2="' + Y(strike) + '" class="cap"/>' + lab(Y(strike), strikeTxt(strike), "capl") : "";
-  const spotLab = Math.abs(Y(last[1]) - Y(liq)) > 14 && (!strike || Math.abs(Y(last[1]) - Y(strike)) > 14) ? lab(Y(last[1]), strikeTxt(last[1]), "spotl") : "";
+  const labs: [number, string, string][] = [[Y(liq), strikeTxt(liq), "liql"]];
+  if (strike) labs.push([Y(strike), strikeTxt(strike), "capl"]);
+  if (Math.abs(Y(last[1]) - Y(liq)) > 14 && (!strike || Math.abs(Y(last[1]) - Y(strike)) > 14)) labs.push([Y(last[1]), strikeTxt(last[1]), "spotl"]);
+  labs.sort((p, q) => p[0] - q[0]);
+  for (let k = 1; k < labs.length; k++) if (labs[k][0] - labs[k - 1][0] < 15) labs[k][0] = labs[k - 1][0] + 15;
+  const over = labs.length ? labs[labs.length - 1][0] - (H - B - 2) : 0;
+  if (over > 0) labs.forEach((p) => (p[0] -= over));
+  const labTxt = labs.map(([y, txt, cls]) => '<text x="' + (W - R + 6) + '" y="' + (y + 4) + '" class="' + cls + '">' + txt + "</text>").join("");
+  const liqLine = '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(liq) + '" y2="' + Y(liq) + '" class="liq"/>';
+  const kLine = strike ? '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(strike) + '" y2="' + Y(strike) + '" class="cap"/>' : "";
+  const spotLab = labTxt;
   return '<figure class="chart"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(c.asset) + ' price over the last ' + Math.round(hrs) + ' hours, with your liquidation price and the contract strike">' + fut + ticks + end + liqLine + kLine +
     '<path d="' + line + '" class="px"/><circle cx="' + X(last[0]) + '" cy="' + Y(last[1]) + '" r="4.5" class="now"/>' + spotLab + "</svg>" +
     '<figcaption><span><i class="k px"></i>' + esc(c.asset) + " last 24 h (Coinbase)</span><span><i class=\"k liq\"></i>Perp liquidated here</span>" + (strike ? '<span><i class="k cap"></i>Contract strike</span>' : "") + "</figcaption></figure>";
