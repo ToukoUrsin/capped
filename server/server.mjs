@@ -149,7 +149,8 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const ip = String(req.headers["fly-client-ip"] || req.socket.remoteAddress || "");
   try {
-    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health"];
+    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health"], postOnly = ["/api/mirror", "/api/fund", "/api/keeper"];
+    if (postOnly.includes(url.pathname) && req.method !== "POST") return send(res, 405, { error: "use POST" });
     if (getOnly.includes(url.pathname) && req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "use GET" });
     if (url.pathname === "/api/card") {
       const qa = [...url.searchParams].find(([k]) => k.toLowerCase() === "asset")?.[1];

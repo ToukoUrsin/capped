@@ -38,6 +38,20 @@ const st = {
 };
 const save = () => { localStorage.setItem("cap-asset", st.asset); localStorage.setItem("cap-side", st.side); localStorage.setItem("cap-lev", String(st.lev)); localStorage.setItem("cap-stake", String(st.stake)); };
 let stakeDraft: string | null = null, stakeMsg = "", linkMsg = "";
+/** Margin as people type it: $1,000 · 1000 · 2k · 250,00 (decimal comma). 1.000 is a thousand in much of Europe and one in the US, so we ask. */
+function parseMargin(raw: string): { v?: number; msg?: string } {
+  const t0 = raw.trim().replace(/^\$/, "").replace(/\s/g, "");
+  if (t0 === "") return { msg: "Type a margin in dollars." };
+  if (/^\d{1,3}(\.\d{3})+$/.test(t0) || /\.\d*,/.test(t0)) { const w = t0.split(",")[0].replace(/\./g, ""); return { msg: 'Is "' + t0 + '" ' + w + " dollars? Type whole dollars without dots, like " + w + "." }; }
+  let t = /^\d+,\d{1,2}$/.test(t0) ? t0.replace(",", ".") : t0.replace(/,/g, "");
+  const km = /^(\d+(?:\.\d+)?)k$/i.exec(t); if (km) t = String(Number(km[1]) * 1000);
+  if (!/^\d+(\.\d+)?$/.test(t)) return { msg: "Numbers only, like 250." };
+  const x = Number(t);
+  if (x < 1) return { msg: "The margin is at least $1." };
+  if (x > 1000000) return { msg: "The margin is at most $1,000,000." };
+  if (!Number.isInteger(x)) return { msg: "Whole dollars only, like " + Math.round(x) + "." };
+  return { v: x };
+}
 // Deep link: /?asset=ETH&side=short&lev=10&margin=500. Anything we cannot use is named on the page, never silently dropped.
 {
   const q = new URLSearchParams(location.search), bad: string[] = [];
@@ -45,7 +59,7 @@ let stakeDraft: string | null = null, stakeMsg = "", linkMsg = "";
   if (a) { const u = a.trim().toUpperCase(); if ((ASSETS as readonly string[]).includes(u)) st.asset = u; else bad.push("asset " + a + " (SOL, BTC or ETH)"); }
   if (s) { const l = s.trim().toLowerCase(); if (l === "long" || l === "short") st.side = l; else bad.push("side " + s + " (long or short)"); }
   if (lv) { const n = Number(lv.trim().replace(/x$/i, "")); if (LEVS.includes(n)) st.lev = n; else bad.push("leverage " + lv + " (5, 10, 20 or 50)"); }
-  if (m) { const n = Number(m.trim().replace(/^\$/, "").replace(/,/g, "")); if (Number.isFinite(n) && n >= 1 && n <= 1000000) st.stake = Math.round(n); else bad.push("margin " + m + " ($1 to $1,000,000)"); }
+  if (m) { const p = parseMargin(m); if (p.v != null) st.stake = p.v; else bad.push("margin " + m + " (" + p.msg + ")"); }
   if (a || s || lv || m) save();
   if (bad.length) linkMsg = "Not used from the link: " + bad.join(", ") + ".";
 }
@@ -56,7 +70,7 @@ const FILM = new URLSearchParams(location.search).get("film") || "";
 export function mount(el: HTMLElement) {
   root = el;
   if (FILM) document.documentElement.classList.add("film", "film-" + FILM.replace(/[^a-z]/g, ""));
-  addEventListener("popstate", () => { st.sheet = location.hash === "#solana"; render(); });
+  addEventListener("popstate", () => { st.sheet = location.hash === "#solana"; render(); if (st.sheet) prepare(); });
   document.addEventListener("click", (e) => {
     const a = (e.target as HTMLElement).closest("a[data-nav]") as HTMLAnchorElement | null;
     if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); history.pushState({}, "", a.getAttribute("href")!); st.sheet = false; render(); scrollTo(0, 0); }
@@ -80,6 +94,8 @@ async function load() {
     st.card = j; st.err = null;
   } catch (e) { st.err = /^(asset|that)/.test((e as Error).message) ? (e as Error).message : "the price feeds did not answer"; }
   if (route() === "/") renderTrade();
+  // Opened straight at /#solana (a reload or a shared link): start the devnet steps once prices are in.
+  if (st.sheet && st.card && !dev.busy && !dev.pda && !dev.err) prepare();
 }
 
 function shell(inner: string) {
@@ -164,7 +180,7 @@ function tradeBody(c: Card) {
   const k = contractFor(c, st.side);
   const stake = st.stake;
   const cal = st.numbers?.liquidation_odds?.calibration;
-  const calLine = cal ? "Checked on " + cal.windows.toLocaleString("en-US") + " real 2026 windows: it expected " + Math.round(cal.said_total) + " liquidations, " + cal.happened_total + " happened." : "";
+  const calLine = cal ? "Checked on " + cal.windows.toLocaleString("en-US") + " real 2026 windows at 3–20×: it expected " + Math.round(cal.said_total) + " liquidations, " + cal.happened_total + " happened." + (st.lev > 20 ? " " + st.lev + "× was not in that check." : "") : "";
   const perp = '<article class="ticket perp"><h2>Perp, ' + st.lev + "× " + st.side + '</h2><p class="big risk">' + pctTxt(p) + '</p><p class="cap1">chance you are liquidated before 5 pm ET</p>' +
     '<dl><div><dt>Liquidated at</dt><dd>' + strikeTxt(liq) + ' <small>' + (move > 0 ? "+" : "−") + Math.abs(move).toFixed(1) + "% from now</small></dd></div><div><dt>If that happens</dt><dd>you lose the $" + stake.toLocaleString("en-US") + " margin, even if " + esc(c.asset) + " comes back by 5 pm</dd></div></dl>" +
     '<p class="fine">From how much ' + esc(c.asset) + " moved in the last 24 h. " + esc(calLine) + ' <a href="/proof" data-nav>Proof</a></p></article>';
@@ -209,16 +225,9 @@ function bindTrade(c: Card | null) {
   if (inp) {
     // Live: numbers follow every keystroke; a bad value is named, never silently changed.
     inp.addEventListener("input", () => {
-      const raw = inp.value, t0 = raw.trim().replace(/^\$/, "").replace(/\s/g, "");
-      // 1.000 (a thousand in much of Europe, one in the US) is ambiguous: ask. 250,00 is a decimal comma. 2k = 2000.
-      const amb = /^\d{1,3}(\.\d{3})+$/.test(t0) || /\.\d*,/.test(t0);
-      let t = /^\d+,\d{1,2}$/.test(t0) ? t0.replace(",", ".") : t0.replace(/,/g, "");
-      const km = /^(\d+(?:\.\d+)?)k$/i.exec(t); if (km) t = String(Number(km[1]) * 1000);
-      let msg = "";
-      if (t === "") msg = "Type a margin in dollars.";
-      else if (amb) msg = 'Is "' + t0 + '" ' + t0.split(",")[0].replace(/\./g, "") + " dollars? Type whole dollars without dots, like " + t0.split(",")[0].replace(/\./g, "") + ".";
-      else if (!/^\d+(\.\d+)?$/.test(t)) msg = "Numbers only, like 250.";
-      else { const v = Math.round(Number(t)); if (v < 1) msg = "The margin is at least $1."; else if (v > 1000000) msg = "The margin is at most $1,000,000."; else { st.stake = v; save(); } }
+      const raw = inp.value;
+      const p = parseMargin(raw), msg = p.msg || "";
+      if (p.v != null) { st.stake = p.v; save(); }
       stakeDraft = raw; stakeMsg = msg ? msg + " Still showing $" + st.stake.toLocaleString("en-US") + "." : "";
       const pos = inp.selectionStart; renderTrade();
       const n = root.querySelector<HTMLInputElement>("[data-stake]"); if (n) { n.focus(); n.setSelectionRange(pos, pos); }

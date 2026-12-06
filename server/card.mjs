@@ -28,7 +28,7 @@ export async function getJson(url, tries = 2) {
 }
 
 export function assetOf(a) {
-  const k = String(a || "SOL").toUpperCase();
+  const k = String(a || "SOL").trim().toUpperCase();
   if (!SERIES[k]) throw Object.assign(new Error("asset must be SOL, BTC or ETH"), { status: 400 });
   return k;
 }
