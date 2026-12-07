@@ -209,3 +209,5 @@ table.board{width:100%;border-collapse:collapse;font-size:14.5px;margin:6px 0}ta
 .wide{overflow-x:auto}
 .liqs{padding-left:18px;font-size:14.5px}
 @media (max-width:600px){.hide-sm{display:none}nav a{padding:7px 9px;font-size:14px;white-space:nowrap}.wrow{flex-direction:column}table.board{font-size:13px}table.board th,table.board td{padding:6px 5px}}
+
+@media (max-width:480px){.t th,.t td{padding:8px 6px;font-size:13px}}

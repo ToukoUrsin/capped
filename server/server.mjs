@@ -142,7 +142,6 @@ async function keeper() {
   const resolved = await resolveDue();
   // Claim the builder's own tokens on resolved markets: that closes their token accounts and returns the rent (devnet SOL) for tomorrow's markets.
   const reclaimed = await pm.reclaim().catch((e) => ({ error: e.message }));
-  const swept = await pm.sweep().catch((e) => ({ error: e.message }));
   // The pm-AMM faucet sometimes has devnet SOL to spare (one claim per wallet per hour); ask it when the builder runs low.
   let faucet = null;
   const b0 = await pm.builderBalances().catch(() => null);
@@ -151,7 +150,7 @@ async function keeper() {
   // The long-running market comes first: it keeps the buy step working on days the wallet cannot afford a daily market.
   try { const s = await openStanding(); if (s) opened.push(s); } catch (e) { opened.push({ standing: true, error: e.message }); }
   const bS = await pm.builderBalances().catch(() => null);
-  if (!(await standingMarket()) || (bS && bS.sol < 0.06)) return { resolved, reclaimed, swept, faucet, opened, synced: await syncAll(), builder: bS, note: "daily markets wait until a long-running market is open and the wallet holds 0.06 devnet SOL" };
+  if (!(await standingMarket()) || (bS && bS.sol < 0.06)) return { resolved, reclaimed, faucet, opened, synced: await syncAll(), builder: bS, note: "daily markets wait until a long-running market is open and the wallet holds 0.06 devnet SOL" };
   for (const asset of Object.keys(SERIES)) {
     try {
       const c = await card(asset);
@@ -169,12 +168,14 @@ async function keeper() {
       if (bb && bb.sol < 0.09) break;
     } catch (e) { opened.push({ asset, error: e.message }); }
   }
-  return { resolved, reclaimed, swept, faucet, opened, synced: await syncAll(), builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
+  return { resolved, reclaimed, faucet, opened, synced: await syncAll(), builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
 }
 
 /** Keep every open pool within ~2¢ of Kalshi's mid. */
 async function syncAll() {
   const synced = [];
+  const bb = await pm?.builderBalances().catch(() => null);
+  if (bb && bb.sol < 0.003) return [{ skipped: "builder wallet too low on devnet SOL for keeper trades" }];
   for (const d of await devnetMarkets()) {
     if (d.resolved || d.endTs - Date.now() / 1000 < 600) continue;
     const asset = assetOfTicker(tickerOf(d)); if (!asset) continue;
@@ -323,6 +324,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/video" || url.pathname === "/video.mp4") {
       const v = path.join(ROOT, "video", "capped.mp4");
       if (fs.existsSync(v)) return serveVideo(req, res, v);
+    }
+    if (url.pathname === "/tech-video" && !/video\//.test(String(req.headers.accept || "")) && /text\/html/.test(String(req.headers.accept || ""))) {
+      return send(res, 200, '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Capped: technical video</title><style>body{margin:0;background:#111;color:#eee;font:15px/1.4 system-ui,sans-serif}main{max-width:1100px;margin:0 auto;padding:16px}video{width:100%;border-radius:8px;background:#000}a{color:#9fd3b5}</style><main><h1 style="font-size:20px;margin:0 0 10px">Capped: technical video</h1><video controls playsinline preload="metadata" src="/tech-video.mp4"></video><p><a href="/">Open Capped</a> · <a href="/proof">Proof</a> · <a href="https://github.com/ToukoUrsin/capped">Source</a></p></main>', "text/html; charset=utf-8");
     }
     if (url.pathname === "/tech-video" || url.pathname === "/tech-video.mp4") {
       const v = path.join(ROOT, "video", "capped-tech.mp4");
