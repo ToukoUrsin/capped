@@ -101,7 +101,8 @@ async function mirror(asset, ticker) {
     const near = (await devnetMarkets()).filter((d) => !d.resolved && tickerOf(d).startsWith(ev + "-") && d.endTs - Date.now() / 1000 > 300)
       .sort((a, b) => Math.abs(k(tickerOf(a)) - k(ticker)) - Math.abs(k(tickerOf(b)) - k(ticker)))[0];
     if (near) return { ...near, reused: true, fallback: { asked: ticker, ticker: tickerOf(near), question: near.name.split("|")[1] || tickerOf(near) } };
-    throw Object.assign(new Error("The demo's devnet wallet is low on test funds right now, so it cannot open a new market for this strike. Markets already open are listed on the On Solana page."), { status: 503 });
+    const last = (await devnetMarkets()).filter((d) => d.resolved && assetOfTicker(tickerOf(d)) === asset).sort((a, b) => b.endTs - a.endTs)[0];
+    throw Object.assign(new Error("No devnet market is open for this contract today, and the demo's builder wallet is out of devnet SOL to open one (about 0.028 SOL per market). Solana's public devnet faucets no longer serve scripts, so this cannot top itself up."), { status: 503, extra: last ? { lastRun: { pda: last.pda, ticker: tickerOf(last), question: last.name.split("|")[1] || tickerOf(last), winner: last.winner, endTs: last.endTs } } : {} });
   }
   const name = `${ticker}|${shortQ(asset, m.strike)}`;
   const p = pm.createMarket({ name, endTs: Date.parse(lad.event.closes) / 1000, priceBps: m.mid * 10000, depositUsdc: bb && bb.usdc >= 300 ? 200 : 50 })
@@ -177,7 +178,7 @@ async function fundVisitor(wallet, ip) {
   const b = await pm.balancesOf(wallet);
   if (b.usdc >= 10 && b.sol >= 0.003) return { funded: false, reason: "already has test funds", balances: b };
   const bb = await pm.builderBalances().catch(() => null);
-  if (bb && (bb.sol < 0.006 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's own wallet are both out of test funds right now. Try again in an hour."), { status: 503 });
+  if (bb && (bb.sol < 0.006 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's builder wallet are both out of devnet SOL right now (Solana's public devnet faucets no longer serve scripts). Every market already opened, traded and resolved is on the On Solana page, with its transactions."), { status: 503 });
   fundLog.set(key, Date.now());
   const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.0045 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
   return { funded: true, signature: sig, balances: await pm.balancesOf(wallet) };
@@ -256,7 +257,7 @@ const server = http.createServer(async (req, res) => {
     fs.createReadStream(p).on("error", () => res.destroy()).pipe(res);
   } catch (e) {
     console.error(req.url, e.message);
-    send(res, e.status || 502, { error: e.message });
+    send(res, e.status || 502, { error: e.message, ...(e.extra || {}) });
   }
 });
 

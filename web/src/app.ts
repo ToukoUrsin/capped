@@ -261,7 +261,7 @@ function bindTrade(c: Card | null) {
 // ------------------------------------------------------------------ Solana sheet
 type Step = { text: string; sig?: string; acc?: string };
 const dev = { busy: "" as string, err: "" as string, ticker: "" as string, pda: "" as string, seed: 0, price: null as number | null, resolved: false, winner: null as string | null, endTs: 0,
-  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[], fallback: null as null | { asked: string; ticker: string; question: string } };
+  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[], lastRun: null as null | { pda: string; ticker: string; question: string; winner: string | null; endTs: number }, fallback: null as null | { asked: string; ticker: string; question: string } };
 
 let sheetAt = 0;
 function openSheet() { sheetAt = Date.now(); st.sheet = true; history.pushState({}, "", "/#solana"); renderTrade(); prepare(); }
@@ -280,7 +280,7 @@ async function prepare() {
     walletP.catch(() => {});
     const r = await fetch("/api/mirror", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ asset: c.asset, ticker: k.m.ticker }) });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || "server error");
+    if (!r.ok) { dev.lastRun = j.lastRun || null; throw new Error(j.error || "server error"); }
     Object.assign(dev, { pda: j.pda, seed: j.initialPriceBps, endTs: j.endTs, resolved: j.resolved, winner: j.winner, fallback: j.fallback || null });
     if (j.fallback) dev.log.push({ text: "No devnet market for this strike yet, and the demo's wallet is short of devnet SOL to open one. Using the nearest strike already open: " + j.fallback.question + ".", acc: j.pda });
     else dev.log.push(j.reused ? { text: "Market already open on devnet for this contract.", acc: j.pda } : { text: "Opened the market at Kalshi's mid price, " + Math.round(j.initialPriceBps / 100) + "¢.", sig: j.signature || undefined, acc: j.pda });
@@ -368,6 +368,7 @@ function sheetHtml(c: Card) {
     '<h2 id="sh-t">' + q + '</h2><p class="muted small">Same question as Kalshi, as an on-chain market on Solana devnet. Test money only.</p><ol class="steps">' +
     step(1, !!dev.pda, "Market on Solana", s1) + step(2, !!dev.wallet, "Your test wallet", s2) + step(3, !!(dev.pos.yes || dev.pos.no), "Buy", s3) + step(4, dev.resolved, "5 pm ET: resolve and claim", s4) + "</ol>" +
     (dev.busy ? '<p class="busy" role="status"><span class="spin"></span>' + esc(dev.busy) + "</p>" : "") + (dev.err ? '<div class="note bad" role="alert">' + esc(dev.err) + ' <button class="link" data-again>Try again</button></div>' : "") +
+    (dev.err && dev.lastRun ? '<div class="note">The most recent ' + esc(dev.lastRun.ticker.split("-")[0].replace("KX", "").replace(/D$/, "")) + " market ran end to end: “" + esc(dev.lastRun.question.replace(">=", "at or above").replace("5pm", "5 pm")) + "” for " + new Date(dev.lastRun.endTs * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) + ", resolved <b>" + esc(String(dev.lastRun.winner).toUpperCase()) + "</b> on-chain to Kalshi's result. " + ext(solscan("account", dev.lastRun.pda), "Market account") + ' · <a href="/markets" data-nav>every market, trade and resolution</a></div>' : "") +
     (log ? '<ul class="log">' + log + "</ul>" : "") + "</aside>";
 }
 
