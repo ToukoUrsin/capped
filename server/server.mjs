@@ -169,6 +169,23 @@ async function marketsView() {
   }));
 }
 
+/** A small card a venue or wallet can drop next to a position: <iframe src="/embed?wallet=..." width="360" height="420">. */
+const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+async function embed(wallet) {
+  let body;
+  try {
+    const v = await positionsOf(wallet);
+    const pct = (x) => (x < 0.01 ? "under 1%" : Math.round(x * 100) + "%");
+    const money = (x) => "$" + Math.round(x).toLocaleString("en-US");
+    const price = (x) => "$" + (x >= 1000 ? Math.round(x).toLocaleString("en-US") : x.toFixed(2));
+    body = v.positions.length ? v.positions.map((p) => '<div class="p"><div class="h">' + escH(p.asset) + " " + escH(p.side) + (p.sizeUsd ? " · " + money(p.sizeUsd) : "") + " · " + escH(p.venue) + '</div>' +
+      (p.liq ? '<div class="o' + (p.odds >= 0.05 ? " r" : "") + '">' + pct(p.odds) + '</div><div class="s">chance of liquidation before 5 pm ET · liquidated at ' + price(p.liq) + " (" + Math.abs(p.distancePct).toFixed(1) + "% away)</div>" : '<div class="o">none</div><div class="s">no liquidation price on ' + escH(p.venue) + "</div>") + "</div>").join("")
+      : '<div class="s">No open SOL, ETH or BTC perp on Jupiter Perps or Phoenix for this wallet.</div>';
+  } catch (e) { body = '<div class="s">' + escH(e.message) + "</div>"; }
+  return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Capped</title><style>body{margin:0;font:14px/1.35 system-ui,sans-serif;background:#f5f3ee;color:#1a1a1a}.w{padding:12px}.p{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px}.h{font-weight:600}.o{font-size:30px;font-weight:700;margin:2px 0}.r{color:#b3261e}.s{color:#555;font-size:12px}a{color:#1a5f3f}</style><div class="w">' + body +
+    '<div class="s">Live from Solana mainnet. <a href="https://hk-perps-and-prediction-m.fly.dev/?wallet=' + encodeURIComponent(wallet) + '" target="_blank" rel="noopener">Capped: the full card and the capped version</a></div></div>';
+}
+
 const fundLog = new Map();
 async function fundVisitor(wallet, ip) {
   if (!pm) throw new Error("devnet disabled");
@@ -211,6 +228,32 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const ip = String(req.headers["fly-client-ip"] || req.socket.remoteAddress || "");
   try {
+    // Solana Actions (Blink): "your liquidation odds before 5 pm ET" from any Blink client (dial.to, wallets, X).
+    if (url.pathname === "/actions.json" || url.pathname.startsWith("/api/actions/")) {
+      const H = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,PUT,OPTIONS", "access-control-allow-headers": "Content-Type, Authorization, Content-Encoding, Accept-Encoding, X-Action-Version, X-Blockchain-Ids", "access-control-expose-headers": "X-Action-Version, X-Blockchain-Ids", "x-action-version": "2.4", "x-blockchain-ids": "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", "content-type": "application/json", "cache-control": "no-store" };
+      const out = (code, b) => { res.writeHead(code, H); res.end(JSON.stringify(b)); };
+      if (req.method === "OPTIONS") return out(200, {});
+      if (url.pathname === "/actions.json") return out(200, { rules: [{ pathPattern: "/api/actions/**", apiPath: "/api/actions/**" }] });
+      if (url.pathname !== "/api/actions/odds") return out(404, { message: "not found" });
+      const base = "https://" + (req.headers["x-forwarded-host"] || req.headers.host || "hk-perps-and-prediction-m.fly.dev");
+      const icon = base + "/blink.png";
+      if (req.method === "GET") return out(200, { type: "action", icon, title: "Capped: your liquidation odds before 5 pm ET", label: "Check my positions",
+        description: "Every SOL, ETH and BTC perp a wallet holds on Jupiter Perps or Phoenix, the venue's own liquidation price, and the chance it is liquidated before 5 pm ET. Read-only: nothing to sign.",
+        links: { actions: [{ type: "post", label: "Check my positions", href: "/api/actions/odds" }, { type: "post", label: "Check", href: "/api/actions/odds?wallet={wallet}", parameters: [{ name: "wallet", label: "or any Solana wallet address", required: true }] }] } });
+      if (req.method === "POST") {
+        const b = await readBody(req).catch(() => ({}));
+        const w = String(url.searchParams.get("wallet") || b.account || "").trim();
+        let v; try { v = await positionsOf(w); } catch (e) { return out(400, { message: e.message }); }
+        const pct = (x) => (x < 0.01 ? "under 1%" : Math.round(x * 100) + "%");
+        const lines = v.positions.map((p) => p.asset + " " + p.side + (p.sizeUsd ? " $" + Math.round(p.sizeUsd).toLocaleString("en-US") : "") + " on " + p.venue + ": " + (p.liq ? pct(p.odds) + " (liquidated at $" + (p.liq >= 1000 ? Math.round(p.liq).toLocaleString("en-US") : p.liq.toFixed(2)) + ", " + Math.abs(p.distancePct).toFixed(1) + "% away)" : "no liquidation price"));
+        const top = v.positions.find((p) => p.liq);
+        return out(200, { type: "post", message: lines.length ? lines.join("; ") : "No open SOL, ETH or BTC perp on Jupiter Perps or Phoenix.",
+          links: { next: { type: "inline", action: { type: "completed", icon, label: "Done",
+            title: top ? top.asset + " " + top.side + " on " + top.venue + ": " + pct(top.odds) + " chance of liquidation before 5 pm ET" : lines.length ? "No liquidation price on these positions" : "No open SOL, ETH or BTC perps",
+            description: (lines.length ? lines.join(". ") + ". " : "") + "Full card, recent liquidations and the capped version: " + base + "/?wallet=" + encodeURIComponent(w) } } } });
+      }
+      return out(405, { message: "use GET or POST" });
+    }
     const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health", "/api/positions", "/api/live", "/api/featured"], postOnly = ["/api/mirror", "/api/fund", "/api/keeper"];
     if (postOnly.includes(url.pathname) && req.method !== "POST") return send(res, 405, { error: "use POST" });
     if (getOnly.includes(url.pathname) && req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "use GET" });
@@ -236,6 +279,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await keeper());
     }
     if (url.pathname === "/api/health") return send(res, 200, { ok: true });
+    if (url.pathname === "/embed") return send(res, 200, await embed(String(url.searchParams.get("wallet") || "").trim()), "text/html; charset=utf-8");
     if (url.pathname.startsWith("/api/")) return send(res, 404, { error: "not found" });
     if (url.pathname === "/video" || url.pathname === "/video.mp4") {
       const v = path.join(ROOT, "video", "capped.mp4");

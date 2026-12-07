@@ -12,8 +12,10 @@ async function market(asset) {
 }
 
 function withOdds(p, m, nowTs, endTs) {
-  const o = p.liq ? liqOdds({ S: m.spot, liq: p.liq, side: p.side, s: m.rv, nowTs, endTs }) : { card: 0, raw: 0 };
-  return { ...p, odds: +o.card.toFixed(5), spot: m.spot, distancePct: p.liq ? +((p.liq / m.spot - 1) * 100).toFixed(2) : null };
+  // The venue's own mark price when it gives one (Jupiter liquidates on its oracle price), else Coinbase spot.
+  const S = p.mark > 0 ? p.mark : m.spot;
+  const o = p.liq ? liqOdds({ S, liq: p.liq, side: p.side, s: m.rv, nowTs, endTs }) : { card: 0, raw: 0 };
+  return { ...p, odds: +o.card.toFixed(5), spot: S, priceSource: p.mark > 0 ? p.venue + " mark price" : "Coinbase", distancePct: p.liq ? +((p.liq / S - 1) * 100).toFixed(2) : null };
 }
 
 export async function jupiterPositions(wallet) {
