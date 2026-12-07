@@ -34,7 +34,7 @@
     "brier_raw": 0.01088,
     "ci_card_minus_base_rate": [
      -0.00108,
-     -4e-05
+     -0.00004
     ],
     "ci_raw_minus_base_rate": [
      -0.00109,
@@ -56,7 +56,7 @@
     "brier_kalshi_implied": 0.00748,
     "ci_app_minus_base_rate": [
      -0.00154,
-     5e-05
+     0.00005
     ],
     "ci_app_minus_kalshi": [
      -0.00063,
@@ -77,7 +77,7 @@
     ],
     "ci_app_minus_kalshi": [
      -0.00246,
-     4e-05
+     0.00004
     ]
    },
    {
@@ -192,7 +192,7 @@
   "improvement_pct": 5.3,
   "ci_app_minus_history": [
    -0.00028,
-   1.2e-05
+   0.000012
   ],
   "breach_app": 0.0847,
   "breach_history": 0.0654,
@@ -413,5 +413,45 @@
    "perp_pnl": -100,
    "capped_pnl": 96.08
   }
- ]
+ ],
+ "live": {
+  "generated_from": "scripts/numbers-live.mjs on data/live (written by scripts/live.mjs)",
+  "board": {
+   "at": "2026-12-07T00:37:32.063Z",
+   "positions": 4725,
+   "size_usd": 53558567,
+   "by_asset": {
+    "SOL": 2753,
+    "ETH": 481,
+    "BTC": 1491
+   },
+   "expected_liquidations_before_5pm_et": 251.65,
+   "over_10pct": 747,
+   "horizon_hours": 21.37,
+   "accounts_scanned": 896806,
+   "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
+   "formula_check": {
+    "maintenance": 0.0021,
+    "closeFee": 0.0006,
+    "checked": 12,
+    "medianErrorOfDistance": 0.00025430359072386755,
+    "maxErrorOfDistance": 0.011364583178501617
+   },
+   "phoenix_sample": {
+    "positions": 18,
+    "with_liquidation_price": 10
+   }
+  },
+  "forward_test": {
+   "protocol": "data/live/PROTOCOL.md",
+   "days": [],
+   "progress": {
+    "date": "2026-12-07",
+    "snapshot": "1921",
+    "until": "2026-12-07T00:38:58.000Z",
+    "expected_by_5pm": 250.8,
+    "liquidated_so_far": 2
+   }
+  }
+ }
 }
