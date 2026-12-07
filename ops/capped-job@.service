@@ -1,0 +1,7 @@
+[Unit]
+Description=Capped hackathon entry job %i (forward test / devnet keeper)
+[Service]
+Type=oneshot
+ExecStart=/opt/capped/ops/capped-job.sh %i
+TimeoutStartSec=1500
+Nice=10

@@ -20,10 +20,15 @@ async function liveData() {
 }
 /** A real open position from the board, re-read live from its venue: big enough to matter, with odds that are neither ~0 nor ~1. */
 async function featured() {
-  return cached("featured", 300000, async () => {
+  return cached("featured", 60000, async () => {
     const { latest } = await liveData();
     const C = Object.fromEntries(latest.columns.map((c, i) => [c, i]));
-    const picks = latest.rows.filter((r) => r[C.cardOdds] >= 0.15 && r[C.cardOdds] <= 0.85 && r[C.sizeUsd] >= 2000).sort((a, b) => b[C.sizeUsd] - a[C.sizeUsd]);
+    // Inside the range the odds were back-tested on (3-20x), big enough to matter, odds neither ~0 nor ~1.
+    const lev = (r) => r[C.sizeUsd] / r[C.collateralUsd];
+    const ok = (r, lo) => r[C.cardOdds] >= lo && r[C.cardOdds] <= 0.85 && r[C.sizeUsd] >= 2000 && lev(r) >= 3 && lev(r) <= 20;
+    let picks = latest.rows.filter((r) => ok(r, 0.15));
+    if (picks.length < 3) picks = latest.rows.filter((r) => ok(r, 0.05));
+    picks.sort((a, b) => b[C.sizeUsd] - a[C.sizeUsd]);
     for (const r of picks.slice(0, 6)) {
       const v = await positionsOf(r[C.owner]).catch(() => null);
       const p = v?.positions.find((x) => x.position === r[C.position]);
@@ -240,7 +245,7 @@ const server = http.createServer(async (req, res) => {
     if (!p.startsWith(DIST)) return send(res, 403, "forbidden", "text/plain");
     let status = 200;
     if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) {
-      if (!["/", "/markets", "/proof", "/wall"].includes(url.pathname.replace(/\/+$/, "") || "/")) status = 404;
+      if (!["/", "/markets", "/proof", "/wall", "/live"].includes(url.pathname.replace(/\/+$/, "") || "/")) status = 404;
       p = path.join(DIST, "index.html");
     }
     const ext = path.extname(p);

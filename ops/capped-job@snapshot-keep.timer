@@ -1,0 +1,9 @@
+[Unit]
+Description=Capped snapshot-keep
+[Timer]
+OnCalendar=*-*-* 14:07:00 UTC
+OnCalendar=*-*-* 18:07:00 UTC
+Persistent=true
+Unit=capped-job@snapshot-keep.service
+[Install]
+WantedBy=timers.target
