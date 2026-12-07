@@ -55,16 +55,24 @@ export async function phoenixPositions(wallet) {
   return out;
 }
 
+/** This wallet's Jupiter Perps liquidations in the last 7 days (Jupiter's own Liquidation orders, each with its transaction). */
+export async function jupiterLiquidations(wallet) {
+  const since = Math.floor(Date.now() / 1000) - 7 * 86400;
+  const j = await cached("jupliq:" + wallet, 60000, () => getJson(`${JUP}/trades?walletAddress=${wallet}&createdAtAfter=${since}&end=50`));
+  return (j.dataList || []).filter((t) => t.orderType === "Liquidation").slice(0, 5).map((t) => ({ asset: (t.positionName || "").split("-")[0] || MINT[t.mint] || "?", side: t.side, sizeUsd: Math.abs(Number(t.size)) || null, price: Number(t.price) || null, pnlUsd: t.pnl != null ? Number(t.pnl) : null, time: t.createdTime, tx: t.txHash }));
+}
+
 /** Every SOL/ETH/BTC position this wallet holds on Jupiter Perps and Phoenix, each with the card's chance of liquidation before 5 pm ET. */
 export async function positionsOf(wallet) {
   if (!isAddress(wallet)) throw Object.assign(new Error("That is not a Solana address. Paste a wallet address (32-44 letters and digits)."), { status: 400 });
   const nowTs = Date.now() / 1000, endTs = next5pmET(nowTs);
-  const [jr, pr] = await Promise.allSettled([jupiterPositions(wallet), phoenixPositions(wallet)]);
+  const [jr, pr, lr] = await Promise.allSettled([jupiterPositions(wallet), phoenixPositions(wallet), jupiterLiquidations(wallet)]);
   const ps = [...(jr.status === "fulfilled" ? jr.value : []), ...(pr.status === "fulfilled" ? pr.value : [])];
   const mk = Object.fromEntries(await Promise.all([...new Set(ps.map((p) => p.asset))].map(async (a) => [a, await market(a)])));
   return {
     wallet, at: new Date().toISOString(), end: new Date(endTs * 1000).toISOString(), hoursLeft: +((endTs - nowTs) / 3600).toFixed(2),
     positions: ps.map((p) => withOdds(p, mk[p.asset], nowTs, endTs)).sort((a, b) => b.odds - a.odds),
+    recentLiquidations: lr.status === "fulfilled" ? lr.value : [],
     venues: { jupiter: jr.status === "fulfilled" ? "ok" : "unavailable: " + jr.reason?.message, phoenix: pr.status === "fulfilled" ? "ok" : "unavailable: " + pr.reason?.message },
   };
 }

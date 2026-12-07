@@ -14,8 +14,8 @@ import { positionsOf, isAddress } from "./venues.mjs";
 const RAW = "https://raw.githubusercontent.com/ToukoUrsin/capped/main/data/live/";
 async function liveData() {
   return cached("live", 120000, async () => {
-    const [latest, results] = await Promise.all([getJson(RAW + "latest.json"), getJson(RAW + "results.json").catch(() => [])]);
-    return { latest, results };
+    const [latest, results, progress] = await Promise.all([getJson(RAW + "latest.json"), getJson(RAW + "results.json").catch(() => []), getJson(RAW + "progress.json").catch(() => null)]);
+    return { latest, results, progress };
   }, 6 * 3600000);
 }
 /** A real open position from the board, re-read live from its venue: big enough to matter, with odds that are neither ~0 nor ~1. */
