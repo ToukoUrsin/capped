@@ -79,8 +79,11 @@ export function mount(el: HTMLElement) {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && route() === "/") load(); });
   fetch("/api/numbers").then((r) => r.json()).then((n) => { st.numbers = n; if (route() !== "/markets") render(); }).catch(() => {});
   st.sheet = location.hash === "#solana" && route() === "/";
-  load();
+  load(); loadReal();
+  const qw = new URLSearchParams(location.search).get("wallet");
+  if (route() === "/" && (qw || real.wallet)) checkWallet(qw || real.wallet);
   setInterval(() => { if (document.visibilityState === "visible" && route() === "/" && !dev.busy) load(); }, 30000);
+  setInterval(() => { if (document.visibilityState === "visible" && (route() === "/" || route() === "/live") && !dev.busy && !st.sheet) loadReal(); }, 60000);
   render();
 }
 
@@ -102,7 +105,7 @@ function shell(inner: string) {
   const r = route();
   const nav = (href: string, t: string) => '<a href="' + href + '" data-nav' + (r === href ? ' aria-current="page"' : "") + ">" + t + "</a>";
   return '<header class="top"><a href="/" data-nav class="brand" aria-label="Capped home"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="7"/><path d="M7 17.5h14M7 17.5l4.5-7 4 4.5 5.5-7"/></svg>Capped</a><nav>' +
-    nav("/", "Trade") + nav("/markets", "On Solana") + nav("/proof", "Proof") + "</nav></header><main>" + inner + "</main>" +
+    nav("/", "Trade") + nav("/live", "Live") + nav("/markets", "On Solana") + nav("/proof", "Proof") + "</nav></header><main>" + inner + "</main>" +
     '<footer><p>Prices: Coinbase and Kalshi public APIs. Contracts run on Solana devnet with test money; nothing here is real money or advice.</p><p>Built by Touko Ursin with AI agents (Claude). <a href="https://github.com/ToukoUrsin/capped" target="_blank" rel="noopener">Source</a></p></footer>';
 }
 
@@ -111,6 +114,7 @@ function render() {
   document.title = r === "/wall" ? "Every liquidation · Capped" : r === "/proof" ? "Proof · Capped" : r === "/markets" ? "On Solana · Capped" : "Capped: your liquidation odds before 5 pm ET, and a version that can't be liquidated";
   if (r === "/proof") { root.innerHTML = shell(proofHtml()); return; }
   if (r === "/wall") { root.innerHTML = shell('<section class="wrap wide"><h1 class="wall-h">Loading…</h1></section>'); renderWall(); return; }
+  if (r === "/live") { document.title = "Live board · Capped"; root.innerHTML = shell('<section class="wrap"><h1>Live board</h1><p class="muted">Reading Solana mainnet…</p></section>'); renderLive(); return; }
   if (r === "/markets") { root.innerHTML = shell('<section class="wrap"><h1>On Solana</h1><p class="muted">Reading devnet…</p></section>'); renderMarkets(); return; }
   if (r !== "/") { document.title = "Not found · Capped"; root.innerHTML = shell('<section class="wrap"><h1>No page here</h1><p class="muted">Nothing lives at ' + esc(r) + '.</p><p><a href="/" data-nav>Go to the trade card</a></p></section>'); return; }
   renderTrade();
@@ -174,9 +178,9 @@ function renderTrade() {
   else if (!c) body = '<div class="skel chart-skel"></div><div class="tickets"><div class="skel"></div><div class="skel"></div></div>';
   else if (!c.ladder.event || c.rv == null) body = '<div class="note">' + (c.rv == null ? "Not enough recent prices to measure how much " + esc(c.asset) + " moves." : "Kalshi has no open 5 pm ET contract for " + esc(c.asset) + " right now (it lists the next one shortly after 5 pm ET).") + "</div>";
   else body = tradeBody(c);
-  root.innerHTML = shell('<section class="wrap"><div id="replay-host"></div><h2 class="now-h">Your trade, live</h2>' + ask + body + "</section>" + (st.sheet && c ? sheetHtml(c) : ""));
+  root.innerHTML = shell('<section class="wrap">' + realHtml() + '<h2 class="now-h">Or try any position</h2>' + ask + body + '<div id="replay-host"></div></section>' + (st.sheet && c ? sheetHtml(c) : ""));
   mountReplay(root.querySelector("#replay-host"));
-  bindTrade(c);
+  bindTrade(c); bindReal();
 }
 
 function tradeBody(c: Card) {
@@ -474,7 +478,9 @@ function proofHtml() {
   const oc = n.onchain;
   const ocHtml = oc ? '<p class="lede"><b>' + oc.markets + "</b> real Kalshi contracts opened on Solana devnet, <b>" + oc.resolved + "</b> resolved on-chain, <b>" + oc.matches + "</b> of " + oc.resolved + " the same as Kalshi's official result; " + oc.transactions + " transactions in total. " + '<a href="/markets" data-nav>See every one</a></p>' : "";
   const wm = n.worst_move, rb = n.right_but_liquidated;
-  return '<section class="wrap"><h1>Proof</h1>' + ocHtml +
+  const LR = real.live?.results as any[] | undefined, LL = real.live?.latest;
+  const fwd = LL ? '<div class="board-strip"><b>Scored forward, on real positions:</b> ' + (LR && LR.length ? LR.slice(-3).reverse().map((x) => esc(x.date) + ": the card expected " + x.expected.toFixed(0) + " liquidations of " + x.positions.toLocaleString("en-US") + " open Jupiter positions, Jupiter liquidated " + x.liquidated).join("; ") + "." : "every open Jupiter Perps position gets the card's odds before 5 pm ET each day, committed to git first; Jupiter's own liquidations decide.") + ' <a href="/live" data-nav>Live board and daily results</a></div>' : "";
+  return '<section class="wrap"><h1>Proof</h1>' + fwd + ocHtml +
     '<h2>Are the liquidation odds right?</h2><p class="lede">On ' + cal.windows.toLocaleString("en-US") + " real windows from Jun 1 to Dec 5, 2026 (SOL, BTC, ETH; 3× to 20×; 1 to 24 hours before 5 pm ET), months the card's fit never saw, it expected <b>" + Math.round(cal.said_total) + "</b> liquidations and <b>" + cal.happened_total + "</b> happened. Before recalibration it said " + Math.round(lo.calibration_raw.said_total) + " where " + lo.calibration_raw.happened_total + " happened (" + lo.calibration_raw.windows.toLocaleString("en-US") + " windows, all of 2026) and was far too low under 5%.</p><div class=\"pair\">" + calSvg +
     '<div class="scroll"><table class="t"><thead><tr><th>Card said</th><th>Windows</th><th>Average said</th><th>Happened</th></tr></thead><tbody>' + calRows + "</tbody></table></div></div>" +
     "<h2>Is it better than the simple answer?</h2><p>Simple answer: how often the same position was liquidated over the last 30 days. Score: Brier, lower is better; interval is a 95% bootstrap by day.</p>" +
@@ -486,4 +492,120 @@ function proofHtml() {
     "<li>Beating Kalshi's own prices (realised volatility, calibration, a second venue): ties on every test. That is why the contract is opened at Kalshi's mid price.</li>" +
     "<li>Liquidated but right by 5 pm: " + rb.all.liquidated_but_right_at_5pm + " of " + rb.all.liquidated + " liquidations in " + esc(fmtRange(rb.period)) + " ended on the trader's side at 5 pm. Rare, so the case for the capped contract is the known maximum loss, not this. <a href=\"/wall\" data-nav>See all " + rb.all.liquidated + " liquidations</a></li></ul>" +
     '<h2>Data</h2><ul class="plain"><li>Prices: Coinbase Exchange 1-minute candles. Contracts and results: Kalshi public API (KXSOLD, KXBTCD, KXETHD).</li><li>Labels are what the real price did, not ours. Assumptions: 0.5% maintenance margin, no fees or funding.</li><li>Reproduce: <span class="mono">python3 data/evaluate_baserate.py; python3 data/stats_card.py; python3 data/evaluate_recal.py; python3 scripts/numbers.py</span></li></ul></section>';
+}
+
+// ------------------------------------------------------------------ real positions (Jupiter Perps + Phoenix, Solana mainnet)
+const real = { featured: undefined as any, live: null as any, wallet: localStorage.getItem("cap-wallet") || "", res: null as any, err: "", busy: false, cards: {} as Record<string, Card> };
+const mainnet = (k: "tx" | "account", v: string) => "https://solscan.io/" + k + "/" + v;
+const short = (a: string) => a.slice(0, 4) + "…" + a.slice(-4);
+const levTxt = (x: number | null) => (x && x >= 0.1 ? (x >= 10 ? Math.round(x) : x.toFixed(1)) + "×" : "");
+async function loadReal() {
+  const [f, l] = await Promise.allSettled([fetch("/api/featured").then((r) => r.json()), fetch("/api/live").then((r) => r.json())]);
+  real.featured = f.status === "fulfilled" && f.value && !f.value.error ? f.value : null;
+  real.live = l.status === "fulfilled" && !l.value.error ? l.value : null;
+  if (document.activeElement?.tagName === "INPUT") return; // never re-render under someone typing
+  if (route() === "/") renderTrade(); else if (route() === "/live") renderLive(); else if (route() === "/proof") render();
+}
+async function cardFor(asset: string): Promise<Card | null> {
+  if (st.card?.asset === asset) return st.card;
+  if (real.cards[asset] && Date.now() - Date.parse(real.cards[asset].fetchedAt) < 60000) return real.cards[asset];
+  try { const r = await fetch("/api/card?asset=" + asset); if (r.ok) real.cards[asset] = await r.json(); } catch {}
+  return real.cards[asset] || null;
+}
+async function checkWallet(w: string) {
+  real.wallet = w.trim(); real.err = ""; real.res = null; real.busy = true; renderTrade();
+  try {
+    const r = await fetch("/api/positions?wallet=" + encodeURIComponent(real.wallet)); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || "the venues did not answer");
+    await Promise.all([...new Set<string>(j.positions.map((p: any) => p.asset))].map(cardFor));
+    real.res = j; localStorage.setItem("cap-wallet", real.wallet);
+    if (route() === "/" && !st.sheet) history.replaceState({}, "", "/?wallet=" + encodeURIComponent(real.wallet));
+  } catch (e) { real.err = (e as Error).message; }
+  real.busy = false; renderTrade();
+  root.querySelector("#wallet-res")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+async function connect(kind: "phantom" | "solflare") {
+  const w = window as any, prov = kind === "phantom" ? w.phantom?.solana || (w.solana?.isPhantom ? w.solana : null) : w.solflare;
+  if (!prov) { real.err = (kind === "phantom" ? "Phantom" : "Solflare") + " is not installed in this browser. Paste your wallet address instead."; renderTrade(); return; }
+  try { const r = await prov.connect(); const pk = (r?.publicKey || prov.publicKey)?.toString(); if (!pk) throw new Error("no address"); checkWallet(pk); }
+  catch (e) { real.err = "The wallet did not connect (" + ((e as Error).message || "cancelled") + "). Paste the address instead."; renderTrade(); }
+}
+/** The capped version of a position: the Kalshi 5 pm contract that pays in the same direction. */
+function capLine(p: any) {
+  const c = real.cards[p.asset] || (st.card?.asset === p.asset ? st.card : null);
+  if (!c || !c.ladder.event) return '<p class="fine">Capped version: Kalshi has no open 5 pm ET contract for ' + esc(p.asset) + " right now.</p>";
+  const k = contractFor(c, p.side);
+  if (!k) return "";
+  return '<p class="capline"><b>Capped version:</b> ' + (k.buy === "yes" ? "YES" : "NO") + " on “" + esc(p.asset) + " at or above " + strikeTxt(k.m.strike) + " at 5 pm ET” for " + cents(k.price) + " per $1 on " + ext(c.ladder.event!.url, "Kalshi") + ". Most you can lose is what you put in; no liquidation. " +
+    '<button class="link" data-cap="' + esc(p.asset) + "|" + esc(p.side) + '">Try it on Solana devnet</button></p>';
+}
+function posCard(p: any, hero = false) {
+  const odds = p.liq ? '<p class="big' + (p.odds >= 0.05 ? " risk" : "") + '">' + pctTxt(p.odds) + '</p><p class="cap1">chance ' + (p.venue === "Phoenix" ? "Phoenix" : "Jupiter") + " liquidates it before 5 pm ET</p>"
+    : '<p class="big">No liquidation price</p><p class="cap1">' + esc(p.venue) + " shows none for this position: the account's collateral covers it at any price today.</p>";
+  const acct = p.venueKey === "jupiter" ? ext(mainnet("account", p.position), "position account " + short(p.position)) : ext("https://app.phoenix.trade", "Phoenix");
+  const facts = "<dl>" +
+    "<div><dt>Position</dt><dd>" + (p.sizeUsd ? usd0(p.sizeUsd) + " " : "") + esc(p.asset) + " " + esc(p.side) + (p.leverage ? ", " + levTxt(p.leverage) : "") + " on " + esc(p.venue) + "</dd></div>" +
+    "<div><dt>" + esc(p.venue) + " liquidates at</dt><dd>" + (p.liq ? strikeTxt(p.liq) + " <small>" + (p.distancePct > 0 ? "+" : "−") + Math.abs(p.distancePct).toFixed(1) + "% from " + strikeTxt(p.spot) + "</small>" : "no liquidation price (collateral covers it)") + "</dd></div>" +
+    (p.entry ? "<div><dt>Entry</dt><dd>" + strikeTxt(p.entry) + (p.pnlUsd != null && !isNaN(p.pnlUsd) ? " <small>PnL " + (p.pnlUsd >= 0 ? "+" : "") + usd0(p.pnlUsd) + "</small>" : "") + "</dd></div>" : "") +
+    "</dl>";
+  const fine = '<p class="fine">Liquidation price: ' + esc(p.liqSource) + (p.crossMargin ? " (cross-margin: Phoenix liquidates the whole account, so this price already counts the account's other positions)" : "") + ". Read live from Solana mainnet at " + new Date(real.res?.at || Date.now()).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET. " + acct + (p.leverage > 20 ? ". Above 20× the odds were never back-tested; the daily forward test on the " + '<a href="/live" data-nav>live board</a> scores them' : "") + ".</p>";
+  return '<article class="ticket perp' + (hero ? " hero-pos" : "") + '">' + (hero ? "" : "<h2>" + esc(p.asset) + " " + esc(p.side) + " · " + esc(p.venue) + "</h2>" + odds) + facts + capLine(p) + fine + "</article>";
+}
+function realHtml() {
+  const f = real.featured, L = real.live?.latest;
+  let h = '<div class="real">';
+  if (f === undefined) h += '<div class="skel hero-skel"></div>';
+  else if (f && f.positions?.[0]) {
+    const p = f.positions[0];
+    h += '<p class="eyebrow">Live on Solana mainnet · a real open position, read ' + new Date(f.at).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + ' ET</p><h1 class="hero-h">This ' + usd0(p.sizeUsd) + " " + esc(p.asset) + " " + esc(p.side) + " on " + esc(p.venue) + " has a <em>" + pctTxt(p.odds) + "</em> chance of being liquidated before 5 pm ET.</h1>" + posCard(p, true);
+  }
+  h += '<form class="wallet" data-wallet><label for="wal">Check your own positions on Jupiter Perps and Phoenix</label><div class="wrow"><input id="wal" name="w" autocomplete="off" spellcheck="false" placeholder="Paste a Solana wallet address" value="' + esc(real.wallet) + '"><button class="primary" type="submit"' + (real.busy ? " disabled" : "") + ">" + (real.busy ? "Reading…" : "Check") + '</button></div><p class="wbtns"><button type="button" class="link" data-connect="phantom">Connect Phantom</button> · <button type="button" class="link" data-connect="solflare">Connect Solflare</button> · read-only: we only read the public address' + (f?.wallet ? ' · <button type="button" class="link" data-try="' + esc(f.wallet) + '">try the wallet above</button>' : "") + "</p></form>";
+  h += '<div id="wallet-res">';
+  if (real.err) h += '<div class="note bad" role="status">' + esc(real.err) + "</div>";
+  if (real.res) {
+    const ps = real.res.positions as any[];
+    const down = Object.entries(real.res.venues).filter(([, v]) => v !== "ok").map(([k]) => k);
+    h += ps.length ? '<p class="meta"><b>' + ps.length + " open SOL/ETH/BTC position" + (ps.length > 1 ? "s" : "") + "</b> for " + esc(short(real.res.wallet)) + " · 5 pm ET in " + countdown(real.res.hoursLeft) + '</p><div class="tickets">' + ps.map((p) => posCard(p)).join("") + "</div>"
+      : '<div class="note">No open SOL, ETH or BTC perp on Jupiter Perps or Phoenix for ' + esc(short(real.res.wallet)) + ". Try the calculator below with a position you are thinking about.</div>";
+    const rl = (real.res.recentLiquidations || []) as any[];
+    if (rl.length) h += '<div class="note bad"><b>Jupiter liquidated this wallet ' + (rl.length > 1 ? rl.length + " times" : "once") + " in the last 7 days:</b><ul class=\"liqs\">" + rl.map((q) => "<li>" + (q.sizeUsd ? usd0(q.sizeUsd) + " " : "") + esc(q.asset) + " " + esc(q.side) + " at " + strikeTxt(q.price) + ", " + new Date(q.time * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET" + (q.pnlUsd != null ? " (PnL " + usd0(q.pnlUsd) + ")" : "") + " · " + ext(mainnet("tx", q.tx), "transaction") + "</li>").join("") + "</ul></div>";
+    if (down.length) h += '<p class="fine">Not read just now: ' + esc(down.join(", ")) + ".</p>";
+  }
+  h += "</div>";
+  if (L) h += '<p class="board-strip"><b>' + L.summary.positions.toLocaleString("en-US") + "</b> open SOL/ETH/BTC positions on Jupiter Perps (" + usd0(L.summary.sizeUsd) + ") at " + new Date(L.at).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET. The card expects <b>" + Math.round(L.summary.expectedLiquidations) + '</b> of them to be liquidated before 5 pm ET. <a href="/live" data-nav>See the board and how each day turned out</a></p>';
+  return h + "</div>";
+}
+function bindReal() {
+  const fm = root.querySelector<HTMLFormElement>("[data-wallet]");
+  if (fm) fm.onsubmit = (e) => { e.preventDefault(); const v = (fm.elements.namedItem("w") as HTMLInputElement).value; if (v.trim()) checkWallet(v); else { real.err = "Paste a Solana wallet address first (32 to 44 letters and digits), or connect Phantom or Solflare."; real.res = null; renderTrade(); } };
+  root.querySelectorAll<HTMLButtonElement>("[data-connect]").forEach((b) => (b.onclick = () => connect(b.dataset.connect as any)));
+  root.querySelectorAll<HTMLButtonElement>("[data-try]").forEach((b) => (b.onclick = () => checkWallet(b.dataset.try!)));
+  root.querySelectorAll<HTMLButtonElement>("[data-cap]").forEach((b) => (b.onclick = async () => {
+    const [a, s] = b.dataset.cap!.split("|"); st.side = s as Side; st.strikeShift = 0;
+    if (st.asset !== a) { st.asset = a; st.card = real.cards[a] || null; }
+    save(); openSheet(); if (!st.card) load();
+  }));
+}
+
+// ------------------------------------------------------------------ live board + daily results
+async function renderLive() {
+  if (route() !== "/live") return;
+  if (!real.live) { await loadReal(); if (!real.live) { root.innerHTML = shell('<section class="wrap"><h1>Live board</h1><div class="note bad">The board did not load. <a href="/live" data-nav>Try again</a></div></section>'); return; } }
+  const L = real.live.latest, R = (real.live.results || []) as any[], C: Record<string, number> = Object.fromEntries(L.columns.map((c: string, i: number) => [c, i]));
+  const at = (t: string) => new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+  const res = R.length ? '<table class="board"><thead><tr><th>5 pm ET of</th><th>Snapshot</th><th>Positions</th><th>Card expected</th><th>Jupiter liquidated</th><th>Brier card</th><th>Brier constant*</th></tr></thead><tbody>' +
+    R.slice().reverse().map((x) => "<tr><td>" + esc(x.date) + "</td><td>" + esc(x.snapshot.slice(0, 2) + ":" + x.snapshot.slice(2)) + " ET</td><td>" + x.positions.toLocaleString("en-US") + "</td><td>" + x.expected.toFixed(1) + "</td><td><b>" + x.liquidated + "</b></td><td>" + x.brierCard.toFixed(4) + "</td><td>" + x.brierConstant.toFixed(4) + "</td></tr>").join("") + '</tbody></table>' + (R[R.length - 1].byLeverage ? '<p class="fine">Latest day by leverage: ' + R[R.length - 1].byLeverage.map((b: any) => esc(b.leverage) + ": " + b.positions.toLocaleString("en-US") + " positions, expected " + b.expected.toFixed(1) + ", liquidated " + b.liquidated).join("; ") + ".</p>" : "") + '<p class="fine">*A constant equal to that day\'s own liquidation rate, known only afterwards: a generous baseline. Lower Brier is better.</p>' +
+    (R[R.length - 1].liquidations?.length ? "<h2>Liquidations on " + esc(R[R.length - 1].date) + "</h2><ul class=\"liqs\">" + R[R.length - 1].liquidations.slice(0, 12).map((q: any) => "<li>" + usd0(q.sizeUsd) + " " + esc(q.asset) + " " + esc(q.side) + ", card said " + pctTxt(q.cardOdds) + " · " + ext(mainnet("tx", q.tx), "liquidation tx") + "</li>").join("") + "</ul>" : "")
+    : '<div class="note">First result: after 5 pm ET on ' + esc(new Date(L.end).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "long", day: "numeric" })) + " (Jupiter's liquidations are counted from 5:25 pm ET). Snapshots are committed to the public repo before 5 pm, so the odds cannot be changed after the fact.</div>";
+  const P = real.live.progress;
+  const prog = P && P.partial && Date.parse(P.end) > Date.now() - 3600000 ? '<div class="note"><b>Today so far:</b> of the ' + P.positions.toLocaleString("en-US") + " positions in the " + esc(P.snapshot.slice(0, 2) + ":" + P.snapshot.slice(2)) + " ET snapshot, Jupiter has liquidated <b>" + P.liquidated + "</b> by " + at(P.until) + " (the card expects " + P.expected.toFixed(0) + " by 5 pm ET)." + (P.liquidations?.length ? "<ul class=\"liqs\">" + P.liquidations.slice(0, 8).map((q: any) => "<li>" + usd0(q.sizeUsd) + " " + esc(q.asset) + " " + esc(q.side) + ", card said " + pctTxt(q.cardOdds) + " · " + ext(mainnet("tx", q.tx), "liquidation tx") + "</li>").join("") + "</ul>" : "") + "</div>" : "";
+  const rows = L.rows.slice(0, 40).map((r: any[]) => "<tr><td>" + esc(r[C.asset]) + " " + esc(r[C.side]) + "</td><td>" + usd0(r[C.sizeUsd]) + "</td><td>" + levTxt(r[C.sizeUsd] / r[C.collateralUsd]) + "</td><td>" + strikeTxt(r[C.liqPrice]) + "</td><td><b>" + pctTxt(r[C.cardOdds]) + "</b></td><td class=\"hide-sm\">" + ext(mainnet("account", r[C.position]), short(r[C.position])) + "</td></tr>").join("");
+  const phx = ((L.phoenix || []) as any[]).filter((q) => (q.sizeUsd || 0) >= 10);
+  root.innerHTML = shell('<section class="wrap wide"><p class="eyebrow">Solana mainnet · updated every 2 hours</p><h1>Every open SOL, ETH and BTC position on Jupiter Perps</h1>' +
+    '<p class="lede"><b>' + L.summary.positions.toLocaleString("en-US") + "</b> positions, " + usd0(L.summary.sizeUsd) + " in size, read straight from the Jupiter Perps program at " + at(L.at) + ". For each one: its liquidation price and the card's chance it is liquidated before 5 pm ET. Expected liquidations: <b>" + L.summary.expectedLiquidations.toFixed(1) + "</b>.</p>" +
+    "<h2>How each day turned out</h2>" + prog + res +
+    "<h2>Most at risk right now</h2><table class=\"board\"><thead><tr><th>Position</th><th>Size</th><th>Leverage</th><th>Liquidated at</th><th>Chance by 5 pm ET</th><th class=\"hide-sm\">Account</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+    '<p class="fine">Liquidation price from the position\'s on-chain fields (collateral − 0.06% close fee − borrow fee = 0.21% of size), checked each run against Jupiter\'s own API on ' + L.formula.checked + " positions: median error " + (L.formula.medianErrorOfDistance * 100).toFixed(2) + "% of the distance to liquidation. Spot " + Object.entries(L.market).map(([a, m]: any) => esc(a) + " " + strikeTxt(m.spot)).join(", ") + " (Coinbase).</p>" +
+    (phx.length ? "<h2>Phoenix sample</h2><p>" + phx.length + " open positions of $10 or more from recent Phoenix traders, with Phoenix's own liquidation prices: " + phx.filter((q) => q.liq).length + " have one (the rest are covered by account collateral). Card odds for those: " + phx.filter((q) => q.liq).map((q) => pctTxt(q.card)).join(", ") + ".</p>" : "") +
+    '<p class="fine">' + ext("https://github.com/ToukoUrsin/capped/blob/main/data/live/PROTOCOL.md", "Pre-registered protocol") + " · " + ext("https://github.com/ToukoUrsin/capped/tree/main/data/live", "every snapshot and result, in git") + " · labels are Jupiter's own Liquidation orders, each with its Solana transaction.</p></section>");
 }

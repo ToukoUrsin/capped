@@ -1,10 +1,16 @@
 # Capped
 
-Before you open a leveraged SOL, BTC or ETH perp: the live chance you get liquidated before 5 pm ET, and the same direction as a capped-loss contract you can trade on Solana.
+Paste a Solana wallet: every SOL, ETH and BTC perp it holds on Jupiter Perps or Phoenix, the venue's own liquidation price, and the chance it is liquidated before 5 pm ET. Plus the same view as a Kalshi 5 pm contract mirrored on Solana (pm-AMM), which can't be liquidated.
 
 **Live:** https://hk-perps-and-prediction-m.fly.dev · **Film:** https://youtu.be/-Xt73-AygFw · **Technical video:** https://hk-perps-and-prediction-m.fly.dev/tech-video
 
-## What it does
+## Real positions, live (Solana mainnet)
+
+- **Wallet check** (`/api/positions?wallet=`, or paste / connect Phantom or Solflare on the front page, read-only): Jupiter Perps positions from perps-api.jup.ag and Phoenix positions from perp-api.phoenix.trade trader state, each with the venue's own liquidation price, plus the card's chance of touching it before 5 pm ET and the capped Kalshi contract in the same direction. Code: [server/venues.mjs](server/venues.mjs).
+- **Live board** (`/live`): every open SOL/ETH/BTC position on Jupiter Perps, read with `getProgramAccountsV2` (Helius) from program `PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu`. Liquidation price from the 216-byte position account (collateral − 0.06% close fee − borrow fee = 0.21% of size), checked every run against Jupiter's API. Code: [scripts/jup-scan.mjs](scripts/jup-scan.mjs), [scripts/live.mjs](scripts/live.mjs).
+- **Daily forward test**, pre-registered in [data/live/PROTOCOL.md](data/live/PROTOCOL.md): the odds for every open position are committed to [data/live](data/live) at 9:07 am ET, before 5 pm ET; after 5 pm Jupiter's own Liquidation orders (each with its transaction) are the labels. Results in [data/live/results.json](data/live/results.json) and on `/live`, whatever they show. Run: `HELIUS_API_KEY=... node scripts/live.mjs snapshot --keep` / `node scripts/live.mjs resolve-due`.
+
+## The 5 pm card and the capped contract
 
 1. Pick a position in one sentence: *Long SOL at 20× with $100 until 5 pm ET.*
 2. The perp card shows your liquidation price and the chance the price touches it before 5 pm ET, from the last 24 hours of 1-minute Coinbase prices.
@@ -41,7 +47,7 @@ Reproduce: the raw data is fetched from public APIs (`python3 data/fetch.py kals
 
 - `web/` Vite + plain TypeScript. Burner wallet and exact quotes from the pm-AMM kit (MIT, credited below).
 - `server/server.mjs` Node HTTP: `/api/card` (Coinbase 1-minute candles + Kalshi ladder), `/api/mirror` (opens a pm-AMM market named `<KALSHI_TICKER>|<question>` from the builder wallet at Kalshi's mid), `/api/markets` (every market with Kalshi's result and the resolve transaction; the JSON also carries the Coinbase 5 pm price), `/api/fund` (tops up test wallets when the public faucet is capped), `/api/keeper`.
-- `.github/workflows/keeper.yml` hourly: resolves settled markets and mirrors each day's at-the-money contract for SOL, BTC and ETH.
+- Hourly keeper ([ops/](ops/README.md), a systemd timer: GitHub Actions is not available on this account): resolves settled markets and mirrors each day's at-the-money contract for SOL, BTC and ETH.
 - `data/` the stage tests (Python), `scripts/numbers.py` builds numbers.json.
 - Hosting: one small Fly machine that sleeps when idle.
 
