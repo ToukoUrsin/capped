@@ -1,0 +1,9 @@
+[Unit]
+Description=Capped resolve
+[Timer]
+OnCalendar=*-*-* 22:25:00 UTC
+OnCalendar=*-*-* 23:40:00 UTC
+Persistent=true
+Unit=capped-job@resolve.service
+[Install]
+WantedBy=timers.target

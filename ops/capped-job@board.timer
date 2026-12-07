@@ -1,0 +1,8 @@
+[Unit]
+Description=Capped board
+[Timer]
+OnCalendar=*-*-* 00/2:37:00 UTC
+Persistent=true
+Unit=capped-job@board.service
+[Install]
+WantedBy=timers.target
