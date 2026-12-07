@@ -266,7 +266,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/api/positions") return send(res, 200, await positionsOf(String(url.searchParams.get("wallet") || "").trim()));
     if (url.pathname === "/api/live") return send(res, 200, await liveData());
     if (url.pathname === "/api/featured") return send(res, 200, await featured());
-    if (url.pathname === "/api/markets") { resolveDue().catch((e) => console.error("resolve", e.message)); return send(res, 200, { markets: await marketsView(), programId: pm?.PROGRAM_ID, usdcMint: pm?.USDC_MINT }); }
+    if (url.pathname === "/api/markets") { resolveDue().catch((e) => console.error("resolve", e.message)); return send(res, 200, { markets: await marketsView(), programId: pm?.PROGRAM_ID, usdcMint: pm?.USDC_MINT, builder: pm ? await cached("bb", 60000, () => pm.builderBalances()).catch(() => null) : null, marketCostSol: 0.0278 }); }
     if (url.pathname === "/api/mirror" && req.method === "POST") {
       if (!pm) throw new Error("devnet disabled");
       const b = await readBody(req);

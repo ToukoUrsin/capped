@@ -467,6 +467,15 @@ function fmtRange(s: string) {
   const f = (y: string, mo: string, d: string, yr: boolean) => new Date(Date.UTC(+y, +mo - 1, +d)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: yr ? "numeric" : undefined, timeZone: "UTC" });
   return f(m[1], m[2], m[3], m[1] !== m[4]) + " – " + f(m[4], m[5], m[6], true);
 }
+let mkInfo: any = undefined;
+function devnetStatus() {
+  if (mkInfo === undefined) { mkInfo = null; fetch("/api/markets").then((r) => r.json()).then((j) => { mkInfo = j; if (route() === "/proof") render(); }).catch(() => {}); return ""; }
+  if (!mkInfo?.builder) return "";
+  const now = Date.now() / 1000, open = (mkInfo.markets || []).filter((m: any) => !m.resolved && m.endTs > now).sort((a: any, b: any) => a.endTs - b.endTs);
+  const b = mkInfo.builder, can = Math.floor(b.sol / mkInfo.marketCostSol);
+  const when = (t: number) => new Date(t * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " ET";
+  return '<p class="fine">Devnet status, live: the demo\'s builder wallet holds ' + b.sol.toFixed(4) + " devnet SOL and " + Math.round(b.usdc).toLocaleString("en-US") + " mUSDC; a new market costs about " + mkInfo.marketCostSol + " SOL, so it can open " + can + " more. " + (open.length ? open.length + " market" + (open.length > 1 ? "s" : "") + " open; the next closes " + when(open[0].endTs) + "." : "No market is open right now.") + " The hourly keeper opens the day's at-the-money market for each asset when the wallet can pay for it. " + '<a href="/markets" data-nav>All markets</a></p>';
+}
 function proofHtml() {
   const n = st.numbers;
   if (!n) return '<section class="wrap"><h1>Proof</h1><p class="muted">Loading…</p></section>';
@@ -485,7 +494,7 @@ function proofHtml() {
   const wm = n.worst_move, rb = n.right_but_liquidated;
   const LR = real.live?.results as any[] | undefined, LL = real.live?.latest;
   const fwd = LL ? '<div class="board-strip"><b>Scored forward, on real positions:</b> ' + (LR && LR.length ? LR.slice(-3).reverse().map((x) => esc(x.date) + ": the card expected " + x.expected.toFixed(0) + " liquidations of " + x.positions.toLocaleString("en-US") + " open Jupiter positions, Jupiter liquidated " + x.liquidated).join("; ") + "." : "every open Jupiter Perps position gets the card's odds before 5 pm ET each day, committed to git first; Jupiter's own liquidations decide.") + ' <a href="/live" data-nav>Live board and daily results</a></div>' : "";
-  return '<section class="wrap"><h1>Proof</h1>' + fwd + ocHtml +
+  return '<section class="wrap"><h1>Proof</h1>' + fwd + ocHtml + devnetStatus() +
     '<h2>Are the liquidation odds right?</h2><p class="lede">On ' + cal.windows.toLocaleString("en-US") + " real windows from Jun 1 to Dec 5, 2026 (SOL, BTC, ETH; 3× to 20×; 1 to 24 hours before 5 pm ET), months the card's fit never saw, it expected <b>" + Math.round(cal.said_total) + "</b> liquidations and <b>" + cal.happened_total + "</b> happened. Before recalibration it said " + Math.round(lo.calibration_raw.said_total) + " where " + lo.calibration_raw.happened_total + " happened (" + lo.calibration_raw.windows.toLocaleString("en-US") + " windows, all of 2026) and was far too low under 5%.</p><div class=\"pair\">" + calSvg +
     '<div class="scroll"><table class="t"><thead><tr><th>Card said</th><th>Windows</th><th>Average said</th><th>Happened</th></tr></thead><tbody>' + calRows + "</tbody></table></div></div>" +
     "<h2>Is it better than the simple answer?</h2><p>Simple answer: how often the same position was liquidated over the last 30 days. Score: Brier, lower is better; interval is a 95% bootstrap by day.</p>" +
