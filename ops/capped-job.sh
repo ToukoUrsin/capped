@@ -15,6 +15,7 @@ case "$MODE" in
   snapshot-keep) args="snapshot --keep" ;;
   board) nice -n 10 hsec exec --only HELIUS_API_KEY -- node scripts/live.mjs progress >/tmp/capped-progress.out 2>&1; args="snapshot" ;;
   resolve) args="resolve-due" ;;
+  progress) args="progress" ;;
   *) log "bad mode"; exit 2 ;;
 esac
 out=$(nice -n 10 hsec exec --only HELIUS_API_KEY -- node scripts/live.mjs $args 2>/tmp/capped-$MODE.err | head -c 1200)

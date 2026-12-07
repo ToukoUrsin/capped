@@ -1,0 +1,9 @@
+[Unit]
+Description=Capped: today's forward-test progress (liquidations so far)
+
+[Timer]
+OnCalendar=*-*-* *:22,52:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

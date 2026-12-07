@@ -142,8 +142,12 @@ export async function resolve(date, hhmm, { partial = false } = {}) {
     for (const t of j?.dataList || []) if (t.orderType === "Liquidation" && t.createdTime >= at && t.createdTime < until) liqd.set(t.positionPubkey, { tx: t.txHash, time: t.createdTime, price: Number(t.price), size: Number(t.size) });
     await sleep(220);
   }
-  const lab = rows.map((r) => ({ r, y: liqd.has(r[0]) ? 1 : 0 }));
+  // Secondary score (added 7 Dec 2026 02:40 UTC, before the first day resolved): the raw barrier odds before the Platt
+  // recalibration, recomputed from the same committed snapshot (spot, 24 h volatility, liquidation price, time left).
+  const rawOf = (r) => { const m = snap.market[r[2]]; return m ? liqOdds({ S: m.spot, liq: r[7], side: r[3], s: m.rv, nowTs: at, endTs }).raw : r[8]; };
+  const lab = rows.map((r) => ({ r, y: liqd.has(r[0]) ? 1 : 0, raw: rawOf(r) }));
   const n = lab.length, actual = lab.reduce((s, x) => s + x.y, 0), expected = lab.reduce((s, x) => s + x.r[8], 0);
+  const brierRaw = lab.reduce((s, x) => s + (x.raw - x.y) ** 2, 0) / n, expectedRaw = lab.reduce((s, x) => s + x.raw, 0);
   const brier = lab.reduce((s, x) => s + (x.r[8] - x.y) ** 2, 0) / n, base = actual / n, brierBase = lab.reduce((s, x) => s + (base - x.y) ** 2, 0) / n;
   const buckets = [[0, 0.01], [0.01, 0.05], [0.05, 0.15], [0.15, 0.35], [0.35, 1.01]].map(([lo, hi]) => {
     const b = lab.filter((x) => x.r[8] >= lo && x.r[8] < hi);
@@ -151,11 +155,11 @@ export async function resolve(date, hhmm, { partial = false } = {}) {
   });
   const out = {
     date, snapshot: hhmm, snapshotAt: snap.at, end: snap.end, horizonHours: snap.horizonHours, positions: n, expected: +expected.toFixed(2), liquidated: actual,
-    brierCard: +brier.toFixed(6), brierConstant: +brierBase.toFixed(6), constantNote: "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
+    brierCard: +brier.toFixed(6), brierRaw: +brierRaw.toFixed(6), expectedRaw: +expectedRaw.toFixed(2), brierConstant: +brierBase.toFixed(6), constantNote: "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
     buckets, byLeverage: [["3-20x (back-tested range)", 0, 20.0001], ["over 20x (never back-tested)", 20.0001, Infinity]].map(([name, lo, hi]) => {
       const b = lab.filter((x) => { const l = x.r[5] / x.r[6]; return l >= lo && l < hi; });
       const y = b.reduce((s, x) => s + x.y, 0), e = b.reduce((s, x) => s + x.r[8], 0);
-      return { leverage: name, positions: b.length, expected: +e.toFixed(2), liquidated: y, brierCard: b.length ? +(b.reduce((s, x) => s + (x.r[8] - x.y) ** 2, 0) / b.length).toFixed(6) : null };
+      return { leverage: name, positions: b.length, expected: +e.toFixed(2), liquidated: y, brierCard: b.length ? +(b.reduce((s, x) => s + (x.r[8] - x.y) ** 2, 0) / b.length).toFixed(6) : null, expectedRaw: +b.reduce((s, x) => s + x.raw, 0).toFixed(2), brierRaw: b.length ? +(b.reduce((s, x) => s + (x.raw - x.y) ** 2, 0) / b.length).toFixed(6) : null };
     }),
     changedOwnersChecked: changed.size, apiCalls: calls,
     liquidations: lab.filter((x) => x.y).map((x) => ({ position: x.r[0], asset: x.r[2], side: x.r[3], sizeUsd: x.r[5], liqPrice: x.r[7], cardOdds: x.r[8], ...liqd.get(x.r[0]) })).sort((a, b) => b.sizeUsd - a.sizeUsd),

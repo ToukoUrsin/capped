@@ -8,3 +8,6 @@ Question: does the card's chance "liquidated before 5 pm ET" match what really h
 - Label: 1 if Jupiter executed a Liquidation order on that position between the snapshot and 5 pm ET (perps-api.jup.ag /v1/trades, orderType "Liquidation", each with its Solana transaction). Positions closed or changed by their owner count as not liquidated. Labels are Jupiter's, not ours.
 - Reported every day, whatever it shows: positions, expected liquidations (sum of odds), liquidations, Brier score of the card, and Brier of a constant equal to the day's own liquidation rate (a baseline that knows the answer's average, so it is generous to the baseline), plus odds buckets. Leverage above 20x was never in the card's original test; results are also split at 20x.
 - Known limits: the card uses Coinbase spot, Jupiter liquidates on its oracle price; owners can add collateral or close during the day; one day is a small sample.
+
+## Amendment, 7 Dec 2026 02:40 UTC (before the first day resolved)
+A second score is added to every result: the raw barrier odds before the Platt recalibration, recomputed from the same committed snapshot (spot, 24 h volatility, liquidation price, time left). The card odds stay the primary forecast. Reason: the recalibration was fit on 3-20x positions and pulls odds near 100% down; the raw odds show whether that hurts above 20x.
