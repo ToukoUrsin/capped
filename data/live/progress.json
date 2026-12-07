@@ -1,0 +1,92 @@
+{
+ "date": "2026-12-07",
+ "snapshot": "1921",
+ "snapshotAt": "2026-12-07T00:21:07.557Z",
+ "end": "2026-12-07T22:00:00.000Z",
+ "horizonHours": 21.65,
+ "positions": 4723,
+ "expected": 250.8,
+ "liquidated": 2,
+ "brierCard": 0.017594,
+ "brierConstant": 0.000423,
+ "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
+ "buckets": [
+  {
+   "range": [
+    0,
+    0.01
+   ],
+   "positions": 3410,
+   "expected": 4.36,
+   "liquidated": 0
+  },
+  {
+   "range": [
+    0.01,
+    0.05
+   ],
+   "positions": 392,
+   "expected": 9,
+   "liquidated": 0
+  },
+  {
+   "range": [
+    0.05,
+    0.15
+   ],
+   "positions": 298,
+   "expected": 28.06,
+   "liquidated": 0
+  },
+  {
+   "range": [
+    0.15,
+    0.35
+   ],
+   "positions": 377,
+   "expected": 94.61,
+   "liquidated": 0
+  },
+  {
+   "range": [
+    0.35,
+    1
+   ],
+   "positions": 246,
+   "expected": 114.78,
+   "liquidated": 2
+  }
+ ],
+ "changedOwnersChecked": 62,
+ "apiCalls": 62,
+ "liquidations": [
+  {
+   "position": "H6St7howY6gYrUJzke5r4LVw8qUHaANvMV9LBpf9hcFP",
+   "asset": "BTC",
+   "side": "short",
+   "sizeUsd": 5674.68,
+   "liqPrice": 46636.230958,
+   "cardOdds": 0.778696,
+   "tx": "4XkySRUqVjoL6MtgV7bbda7Aoe8o3oXdFDWfmegYf8Yrwkmwk88gxHXkAQwnwsCM8NMsWRLvx4qb9KRkYaXx22bN",
+   "time": 1796602968,
+   "price": 46637.18,
+   "size": 5674.68
+  },
+  {
+   "position": "517dnW9S1NiALjUEUmKBkGn19f5XQBiDKCWv4pg4rQUQ",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 2613.15,
+   "liqPrice": 61.070971,
+   "cardOdds": 0.724211,
+   "tx": "41wesUnwwMkg9C3hLw9MA3U4YHQ5gWzRoDWbutWgDV9WSd5d45kDrznpDxJxvU2Fbn3KrnAsmGDepD8KMzWkKZou",
+   "time": 1796603347,
+   "price": 61.07,
+   "size": 2613.15
+  }
+ ],
+ "resolvedAt": "2026-12-07T00:39:30.173Z",
+ "partial": true,
+ "until": "2026-12-07T00:38:58.000Z",
+ "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
+}
