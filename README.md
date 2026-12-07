@@ -17,7 +17,7 @@ Paste a Solana wallet: every SOL, ETH and BTC perp it holds on Jupiter Perps or 
 1. Pick a position in one sentence: *Long SOL at 20× with $100 until 5 pm ET.*
 2. The perp card shows your liquidation price and the chance the price touches it before 5 pm ET, from the last 24 hours of 1-minute Coinbase prices.
 3. The capped card shows the same direction as a real Kalshi contract ("SOL at or above $K at 5 pm ET"): what it pays, at Kalshi's live price, and that the most you can lose is what you put in. Only the 5 pm price counts, so there is nothing to liquidate.
-4. **Try it on Solana devnet** opens that exact Kalshi contract as a [pm-AMM](https://predict-pm-amm.dev/) market on Solana devnet at Kalshi's price, makes a test wallet in your browser, and lets you buy YES or NO. After 5 pm ET a keeper reads Kalshi's official result and resolves the market on-chain; winners claim 1 mUSDC per token.
+4. **Try it on Solana devnet** opens that exact Kalshi contract as a [pm-AMM](https://predict-pm-amm.dev/) market on Solana devnet at Kalshi's price, makes a test wallet in your browser, and lets you buy YES or NO. After 5 pm ET a keeper reads Kalshi's official result and resolves the market on-chain; winners claim 1 mUSDC per token. Solana's public faucets no longer give devnet SOL to scripts, so when a new test wallet can't be funded, Capped's demo wallet signs the same pm-AMM swap for the visitor (`/api/demo-buy`, test money). A long-running market on Kalshi's Jan 1, 2027 SOL contract opens when the demo wallet holds 0.0284 devnet SOL.
 
 ## Measured (all numbers from [numbers.json](numbers.json))
 
@@ -48,7 +48,7 @@ Reproduce: the raw data is fetched from public APIs (`python3 data/fetch.py kals
 ## Architecture
 
 - `web/` Vite + plain TypeScript. Burner wallet and exact quotes from the pm-AMM kit (MIT, credited below).
-- `server/server.mjs` Node HTTP: `/api/card` (Coinbase 1-minute candles + Kalshi ladder), `/api/mirror` (opens a pm-AMM market named `<KALSHI_TICKER>|<question>` from the builder wallet at Kalshi's mid), `/api/markets` (every market with Kalshi's result and the resolve transaction; the JSON also carries the Coinbase 5 pm price), `/api/fund` (tops up test wallets when the public faucet is capped), `/api/keeper`.
+- `server/server.mjs` Node HTTP: `/api/card` (Coinbase 1-minute candles + Kalshi ladder), `/api/mirror` (opens a pm-AMM market named `<KALSHI_TICKER>|<question>` from the builder wallet at Kalshi's mid), `/api/markets` (every market with Kalshi's result and the resolve transaction; the JSON also carries the Coinbase 5 pm price), `/api/fund` (tops up test wallets when the public faucet is capped), `/api/demo-buy` (the demo wallet signs a visitor's test buy when test wallets can't get devnet SOL), `/api/keeper`.
 - Hourly keeper ([ops/](ops/README.md), a systemd timer: GitHub Actions is not available on this account): resolves settled markets and mirrors each day's at-the-money contract for SOL, BTC and ETH.
 - `data/` the stage tests (Python), `scripts/numbers.py` builds numbers.json.
 - Hosting: one small Fly machine that sleeps when idle.
