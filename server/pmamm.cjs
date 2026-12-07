@@ -199,4 +199,12 @@ async function demoBuy(pda, side, usdc) {
   return { signature: sig, tokens, avgPrice: tokens > 0 ? usdc / tokens : null, ms, wallet: kp.publicKey.toBase58() };
 }
 
-module.exports = { demoBuy, sweep, reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };
+async function atasExist(pda) {
+  const { conn, client: c, kp } = client();
+  const spl = require("@solana/spl-token");
+  const key = new PublicKey(pda);
+  const infos = await conn.getMultipleAccountsInfo([c.yesMint(key), c.noMint(key)].map((m) => spl.getAssociatedTokenAddressSync(m, kp.publicKey)));
+  return infos.every(Boolean);
+}
+
+module.exports = { atasExist, demoBuy, sweep, reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };

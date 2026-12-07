@@ -175,13 +175,15 @@ async function keeper() {
 async function syncAll() {
   const synced = [];
   const bb = await pm?.builderBalances().catch(() => null);
-  if (bb && bb.sol < 0.003) return [{ skipped: "builder wallet too low on devnet SOL for keeper trades" }];
+  if (bb && bb.sol < 0.0003) return [{ skipped: "builder wallet too low on devnet SOL for keeper trades" }];
   for (const d of await devnetMarkets()) {
     if (d.resolved || d.endTs - Date.now() / 1000 < 600) continue;
     const asset = assetOfTicker(tickerOf(d)); if (!asset) continue;
     try {
       const km = tickerOf(d).startsWith(STANDING_EVENT + "-") ? await kalshiMarket(tickerOf(d)) : (await ladder(asset)).markets.find((x) => x.ticker === tickerOf(d));
       if (!km?.quoted || Math.abs(d.price - km.mid) <= 0.02) continue;
+      // Trades cost only the fee once the builder holds this market's YES/NO accounts; opening them costs rent, so skip when SOL is short.
+      if (bb && bb.sol < 0.0045 && !(await pm.atasExist(d.pda).catch(() => false))) { synced.push({ pda: d.pda, skipped: "no token accounts and SOL is short" }); continue; }
       synced.push(await pm.syncPrice(d.pda, km.mid));
     } catch (e) { synced.push({ pda: d.pda, error: e.message }); }
   }
