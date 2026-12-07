@@ -94,6 +94,7 @@ export function friendlyError(e: unknown): string {
   if (/6007|Slippage/i.test(s)) return "The price moved before your trade landed. Try again.";
   if (/insufficient|0x1\b/i.test(s)) return "This test wallet ran out of devnet funds. Reload in an hour for a top-up.";
   if (/blockhash|expired/i.test(s)) return "Devnet was slow and the transaction expired. Try again.";
+  if (/out of devnet SOL/i.test(s)) return "No devnet market is open for this contract today: the demo's builder wallet is out of devnet SOL to open one (about 0.028 SOL per market), and Solana's public devnet faucet is closed to automated use.";
   return s.length > 180 ? s.slice(0, 180) + "…" : s;
 }
 
