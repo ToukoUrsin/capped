@@ -26,9 +26,12 @@ async function featured() {
     // Inside the range the odds were back-tested on (3-20x), big enough to matter, odds neither ~0 nor ~1.
     const lev = (r) => r[C.sizeUsd] / r[C.collateralUsd];
     const ok = (r, lo) => r[C.cardOdds] >= lo && r[C.cardOdds] <= 0.85 && r[C.sizeUsd] >= 2000 && lev(r) >= 3 && lev(r) <= 20;
+    // Prefer positions still about as far from liquidation as a fresh 3-20x one (effective leverage = spot / distance <= 25),
+    // since losses since entry push a 20x position closer to its liquidation price than the back-test assumed.
+    const eff = (r) => { const s = latest.market[r[C.asset]]?.spot; return s ? s / Math.abs(s - r[C.liqPrice]) : 999; };
     let picks = latest.rows.filter((r) => ok(r, 0.15));
     if (picks.length < 3) picks = latest.rows.filter((r) => ok(r, 0.05));
-    picks.sort((a, b) => b[C.sizeUsd] - a[C.sizeUsd]);
+    picks.sort((a, b) => (eff(a) <= 25 ? 0 : 1) - (eff(b) <= 25 ? 0 : 1) || b[C.sizeUsd] - a[C.sizeUsd]);
     for (const r of picks.slice(0, 6)) {
       const v = await positionsOf(r[C.owner]).catch(() => null);
       const p = v?.positions.find((x) => x.position === r[C.position]);
