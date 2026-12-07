@@ -152,7 +152,12 @@ export async function resolve(date, hhmm, { partial = false } = {}) {
   const out = {
     date, snapshot: hhmm, snapshotAt: snap.at, end: snap.end, horizonHours: snap.horizonHours, positions: n, expected: +expected.toFixed(2), liquidated: actual,
     brierCard: +brier.toFixed(6), brierConstant: +brierBase.toFixed(6), constantNote: "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
-    buckets, changedOwnersChecked: changed.size, apiCalls: calls,
+    buckets, byLeverage: [["3-20x (back-tested range)", 0, 20.0001], ["over 20x (never back-tested)", 20.0001, Infinity]].map(([name, lo, hi]) => {
+      const b = lab.filter((x) => { const l = x.r[5] / x.r[6]; return l >= lo && l < hi; });
+      const y = b.reduce((s, x) => s + x.y, 0), e = b.reduce((s, x) => s + x.r[8], 0);
+      return { leverage: name, positions: b.length, expected: +e.toFixed(2), liquidated: y, brierCard: b.length ? +(b.reduce((s, x) => s + (x.r[8] - x.y) ** 2, 0) / b.length).toFixed(6) : null };
+    }),
+    changedOwnersChecked: changed.size, apiCalls: calls,
     liquidations: lab.filter((x) => x.y).map((x) => ({ position: x.r[0], asset: x.r[2], side: x.r[3], sizeUsd: x.r[5], liqPrice: x.r[7], cardOdds: x.r[8], ...liqd.get(x.r[0]) })).sort((a, b) => b.sizeUsd - a.sizeUsd),
     resolvedAt: new Date().toISOString(), partial, until: new Date(until * 1000).toISOString(), labels: "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction",
   };
