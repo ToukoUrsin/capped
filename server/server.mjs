@@ -7,7 +7,31 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { card, ladder, assetOf, kalshiMarket, coinbaseAt, cached, forget, SERIES } from "./card.mjs";
+import { card, ladder, assetOf, kalshiMarket, coinbaseAt, cached, forget, getJson, SERIES } from "./card.mjs";
+import { positionsOf, isAddress } from "./venues.mjs";
+
+// The forward test's board and results, committed to the public repo by the scheduled job (scripts/live.mjs).
+const RAW = "https://raw.githubusercontent.com/ToukoUrsin/capped/main/data/live/";
+async function liveData() {
+  return cached("live", 120000, async () => {
+    const [latest, results] = await Promise.all([getJson(RAW + "latest.json"), getJson(RAW + "results.json").catch(() => [])]);
+    return { latest, results };
+  }, 6 * 3600000);
+}
+/** A real open position from the board, re-read live from its venue: big enough to matter, with odds that are neither ~0 nor ~1. */
+async function featured() {
+  return cached("featured", 300000, async () => {
+    const { latest } = await liveData();
+    const C = Object.fromEntries(latest.columns.map((c, i) => [c, i]));
+    const picks = latest.rows.filter((r) => r[C.cardOdds] >= 0.15 && r[C.cardOdds] <= 0.85 && r[C.sizeUsd] >= 2000).sort((a, b) => b[C.sizeUsd] - a[C.sizeUsd]);
+    for (const r of picks.slice(0, 6)) {
+      const v = await positionsOf(r[C.owner]).catch(() => null);
+      const p = v?.positions.find((x) => x.position === r[C.position]);
+      if (p) return { ...v, positions: [p], boardOdds: r[C.cardOdds], snapshotAt: latest.at };
+    }
+    return null;
+  }, 3600000);
+}
 
 const require = createRequire(import.meta.url);
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -168,17 +192,17 @@ function serveVideo(req, res, p) {
     const [a, b] = range.replace("bytes=", "").split("-");
     const start = Number(a) || 0, end = b ? Number(b) : st.size - 1;
     res.writeHead(206, { "content-type": "video/mp4", "content-range": `bytes ${start}-${end}/${st.size}`, "accept-ranges": "bytes", "content-length": end - start + 1 });
-    return fs.createReadStream(p, { start, end }).pipe(res);
+    return fs.createReadStream(p, { start, end }).on("error", () => res.destroy()).pipe(res);
   }
   res.writeHead(200, { "content-type": "video/mp4", "content-length": st.size, "accept-ranges": "bytes" });
-  fs.createReadStream(p).pipe(res);
+  fs.createReadStream(p).on("error", () => res.destroy()).pipe(res);
 }
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   const ip = String(req.headers["fly-client-ip"] || req.socket.remoteAddress || "");
   try {
-    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health"], postOnly = ["/api/mirror", "/api/fund", "/api/keeper"];
+    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health", "/api/positions", "/api/live", "/api/featured"], postOnly = ["/api/mirror", "/api/fund", "/api/keeper"];
     if (postOnly.includes(url.pathname) && req.method !== "POST") return send(res, 405, { error: "use POST" });
     if (getOnly.includes(url.pathname) && req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "use GET" });
     if (url.pathname === "/api/card") {
@@ -187,6 +211,9 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, await card(assetOf(qa)));
     }
     if (url.pathname === "/api/numbers") return send(res, 200, NUMBERS);
+    if (url.pathname === "/api/positions") return send(res, 200, await positionsOf(String(url.searchParams.get("wallet") || "").trim()));
+    if (url.pathname === "/api/live") return send(res, 200, await liveData());
+    if (url.pathname === "/api/featured") return send(res, 200, await featured());
     if (url.pathname === "/api/markets") { resolveDue().catch((e) => console.error("resolve", e.message)); return send(res, 200, { markets: await marketsView(), programId: pm?.PROGRAM_ID, usdcMint: pm?.USDC_MINT }); }
     if (url.pathname === "/api/mirror" && req.method === "POST") {
       if (!pm) throw new Error("devnet disabled");
@@ -218,7 +245,7 @@ const server = http.createServer(async (req, res) => {
     }
     const ext = path.extname(p);
     res.writeHead(status, { "content-type": MIME[ext] || "application/octet-stream", "cache-control": p.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
-    fs.createReadStream(p).pipe(res);
+    fs.createReadStream(p).on("error", () => res.destroy()).pipe(res);
   } catch (e) {
     console.error(req.url, e.message);
     send(res, e.status || 502, { error: e.message });

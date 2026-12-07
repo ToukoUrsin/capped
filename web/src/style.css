@@ -190,3 +190,22 @@ html.film-wall .wall.hold .wt,html.film-wall .wall.hold .wt .wd{animation:none;o
 .mine .primary.small{padding:6px 12px;font-size:15px;width:auto;display:inline-block;margin-left:4px}
 .secondary{display:block;width:100%;border:1px solid var(--ink);background:transparent;color:var(--ink);font-weight:600;font-size:15px;padding:11px 16px;border-radius:12px;margin:6px 0 4px}
 .secondary:hover:not(:disabled){background:#ECE8DF}.secondary:disabled{opacity:.5;cursor:default}
+
+/* real positions */
+.real{margin:6px 0 10px}
+.eyebrow{margin:18px 0 0;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--safe)}
+.hero-h{font-size:clamp(26px,4vw,38px);margin:8px 0 14px;max-width:24ch}.hero-h em{font-style:normal;color:var(--risk)}
+.hero-skel{height:300px;border-radius:var(--r);margin-top:18px}
+.hero-pos{max-width:640px}
+.capline{margin:10px 0 0;padding:10px 12px;background:var(--safebg);border-radius:10px;font-size:15px;color:var(--ink2)}.capline b{color:var(--safe)}
+.wallet{margin:18px 0 8px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);max-width:640px}
+.wallet label{display:block;font-weight:600;margin-bottom:8px}
+.wrow{display:flex;gap:8px}.wrow input{flex:1;min-width:0;font:15px "Plex Mono",ui-monospace,monospace;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.wrow .primary{width:auto;margin:0;padding:10px 18px}
+.wbtns{margin:8px 0 0;font-size:14px;color:var(--mute)}
+.link{background:none;border:0;padding:0;text-decoration:underline;text-decoration-color:#b9b5aa;text-underline-offset:3px;color:var(--ink)}
+.board-strip{margin:16px 0 6px;padding:12px 14px;border-left:3px solid var(--ink);background:var(--soft);border-radius:0 10px 10px 0;font-size:15.5px;max-width:720px}
+table.board{width:100%;border-collapse:collapse;font-size:14.5px;margin:6px 0}table.board th,table.board td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}table.board th{color:var(--mute);font-weight:500;font-size:13px}
+.wide{overflow-x:auto}
+.liqs{padding-left:18px;font-size:14.5px}
+@media (max-width:600px){nav a{padding:7px 9px;font-size:14px;white-space:nowrap}.wrow{flex-direction:column}table.board{font-size:13px}table.board th,table.board td{padding:6px 5px}}

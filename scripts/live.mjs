@@ -14,7 +14,7 @@ import { card } from "../server/card.mjs";
 import { liqOdds, next5pmET, etDate, etHM } from "../server/odds.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const LIVE = path.join(ROOT, "data", "live");
+export const LIVE = process.env.LIVE_DIR || path.join(ROOT, "data", "live");
 const RPC = `https://mainnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`;
 const JUP = "https://perps-api.jup.ag/v1";
 const PHX = "https://perp-api.phoenix.trade";
