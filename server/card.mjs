@@ -105,7 +105,8 @@ function next5pmET() {
 export async function kalshiMarket(ticker) {
   return cached("km:" + ticker, 60000, async () => {
     const m = (await getJson(`${KALSHI}/markets/${ticker}`)).market;
-    return { ticker, strike: m.floor_strike != null ? Number(m.floor_strike) : null, result: m.result === "yes" || m.result === "no" ? m.result : null, settle: m.expiration_value ? Number(m.expiration_value) : null, status: m.status, close: m.close_time || m.expiration_time };
+    const bid = Number(m.yes_bid_dollars), ask = Number(m.yes_ask_dollars), quoted = bid > 0 && ask > 0 && ask < 1 && ask - bid <= 0.12;
+    return { ticker, bid, ask, quoted, mid: quoted ? (bid + ask) / 2 : null, title: m.title, strike: m.floor_strike != null ? Number(m.floor_strike) : null, result: m.result === "yes" || m.result === "no" ? m.result : null, settle: m.expiration_value ? Number(m.expiration_value) : null, status: m.status, close: m.close_time || m.expiration_time };
   });
 }
 

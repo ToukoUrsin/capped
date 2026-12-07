@@ -164,4 +164,20 @@ async function reclaim() {
   return out;
 }
 
-module.exports = { reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };
+/** Close every empty token account the builder still holds (except mUSDC) and get its rent (devnet SOL) back. */
+async function sweep() {
+  const { conn, kp } = client();
+  if (!kp) throw new Error("builder wallet not configured");
+  const spl = require("@solana/spl-token");
+  const { Transaction, sendAndConfirmTransaction } = require("@solana/web3.js");
+  const accs = (await conn.getParsedTokenAccountsByOwner(kp.publicKey, { programId: spl.TOKEN_PROGRAM_ID })).value
+    .filter((a) => a.account.data.parsed.info.mint !== USDC_MINT.toBase58() && a.account.data.parsed.info.tokenAmount.amount === "0");
+  const out = [];
+  for (let i = 0; i < accs.length; i += 8) {
+    const tx = new Transaction().add(...accs.slice(i, i + 8).map((a) => spl.createCloseAccountInstruction(a.pubkey, kp.publicKey, kp.publicKey)));
+    out.push(await sendAndConfirmTransaction(conn, tx, [kp], { commitment: "confirmed" }).catch((e) => "error: " + e.message.slice(0, 120)));
+  }
+  return { closed: accs.length, signatures: out };
+}
+
+module.exports = { sweep, reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };

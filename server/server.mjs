@@ -52,7 +52,11 @@ try { pm = require("./pmamm.cjs"); } catch (e) { console.error("pm-AMM disabled:
 
 // Market name on-chain: "<KALSHI_TICKER>|<short question>" so anyone can audit the resolution against Kalshi.
 const tickerOf = (m) => m.name.split("|")[0];
-const assetOfTicker = (t) => Object.entries(SERIES).find(([, s]) => t.startsWith(s + "-"))?.[0] || null;
+const assetOfTicker = (t) => (String(t).startsWith(STANDING_EVENT + "-") ? "SOL" : Object.entries(SERIES).find(([, s]) => t.startsWith(s + "-"))?.[0] || null);
+// One long-running market that outlives the daily ones: Kalshi's "SOL price on Jan 1, 2027" (same kind of question as the
+// 5 pm contract: only the price at one moment counts). Opened by the keeper when no such market is open, so a buy works on any day.
+const STANDING_EVENT = "KXSOLD26-27JAN0100";
+const MARKET_SOL = 0.0279;
 const shortQ = (asset, strike) => `${asset} >= ${strike >= 1000 ? Math.round(strike).toLocaleString("en-US") : (Math.round(strike * 100) / 100)} at 5pm ET`;
 
 async function devnetMarkets() {
@@ -101,6 +105,8 @@ async function mirror(asset, ticker) {
     const near = (await devnetMarkets()).filter((d) => !d.resolved && tickerOf(d).startsWith(ev + "-") && d.endTs - Date.now() / 1000 > 300)
       .sort((a, b) => Math.abs(k(tickerOf(a)) - k(ticker)) - Math.abs(k(tickerOf(b)) - k(ticker)))[0];
     if (near) return { ...near, reused: true, fallback: { asked: ticker, ticker: tickerOf(near), question: near.name.split("|")[1] || tickerOf(near) } };
+    const sm = asset === "SOL" ? await standingMarket() : null;
+    if (sm) return { ...sm, reused: true, fallback: { asked: ticker, ticker: tickerOf(sm), question: sm.name.split("|")[1] || tickerOf(sm), standing: true } };
     const last = (await devnetMarkets()).filter((d) => d.resolved && assetOfTicker(tickerOf(d)) === asset).sort((a, b) => b.endTs - a.endTs)[0];
     throw Object.assign(new Error("No devnet market is open for this contract today, and the demo's builder wallet is out of devnet SOL to open one (about 0.028 SOL per market). Solana's public devnet faucets no longer serve scripts, so this cannot top itself up."), { status: 503, extra: last ? { lastRun: { pda: last.pda, ticker: tickerOf(last), question: last.name.split("|")[1] || tickerOf(last), winner: last.winner, endTs: last.endTs } } : {} });
   }
@@ -112,12 +118,40 @@ async function mirror(asset, ticker) {
   return p;
 }
 
+async function standingMarket() {
+  return (await devnetMarkets()).filter((d) => !d.resolved && tickerOf(d).startsWith(STANDING_EVENT + "-") && d.endTs - Date.now() / 1000 > 3600).sort((a, b) => b.endTs - a.endTs)[0] || null;
+}
+async function openStanding() {
+  if (await standingMarket()) return null;
+  const bb = await pm.builderBalances().catch(() => null);
+  if (!bb || bb.sol < MARKET_SOL + 0.0005 || bb.usdc < 55) return { skipped: "builder holds " + (bb ? bb.sol.toFixed(4) : "?") + " devnet SOL; a market needs " + MARKET_SOL };
+  const mk = (await getJson(`https://api.elections.kalshi.com/trade-api/v2/markets?event_ticker=${STANDING_EVENT}&limit=100`)).markets || [];
+  const q = mk.map((m) => ({ ticker: m.ticker, strike: Number(m.floor_strike), bid: Number(m.yes_bid_dollars), ask: Number(m.yes_ask_dollars), close: Date.parse(m.close_time) / 1000 }))
+    .filter((m) => m.bid > 0 && m.ask > 0 && m.ask < 1 && m.ask - m.bid <= 0.12).map((m) => ({ ...m, mid: (m.bid + m.ask) / 2 }))
+    .sort((a, b) => Math.abs(a.mid - 0.5) - Math.abs(b.mid - 0.5));
+  const m = q[0];
+  if (!m) return { skipped: "no two-sided Kalshi quote on " + STANDING_EVENT };
+  const name = `${m.ticker}|SOL >= ${Math.round(m.strike)} on Jan 1, 2027`;
+  const r = await pm.createMarket({ name, endTs: m.close, priceBps: m.mid * 10000, depositUsdc: bb.usdc >= 300 ? 200 : 50 });
+  forget("devnet");
+  return { ...r, name, standing: true };
+}
+
 /** Keeper: resolve what is due, and mirror today's at-the-money contract for each asset. Called hourly by a GitHub Actions cron. */
 async function keeper() {
   const resolved = await resolveDue();
   // Claim the builder's own tokens on resolved markets: that closes their token accounts and returns the rent (devnet SOL) for tomorrow's markets.
   const reclaimed = await pm.reclaim().catch((e) => ({ error: e.message }));
+  const swept = await pm.sweep().catch((e) => ({ error: e.message }));
+  // The pm-AMM faucet sometimes has devnet SOL to spare (one claim per wallet per hour); ask it when the builder runs low.
+  let faucet = null;
+  const b0 = await pm.builderBalances().catch(() => null);
+  if (b0 && b0.sol < 0.06) faucet = await fetch("https://pm-amm-devnet.vercel.app/api/faucet", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: b0.address, role: "builder" }), signal: AbortSignal.timeout(15000) }).then((r) => r.json()).catch((e) => ({ error: e.message }));
   const opened = [];
+  // The long-running market comes first: it keeps the buy step working on days the wallet cannot afford a daily market.
+  try { const s = await openStanding(); if (s) opened.push(s); } catch (e) { opened.push({ standing: true, error: e.message }); }
+  const bS = await pm.builderBalances().catch(() => null);
+  if (!(await standingMarket()) || (bS && bS.sol < 0.06)) return { resolved, reclaimed, swept, faucet, opened, synced: await syncAll(), builder: bS, note: "daily markets wait until a long-running market is open and the wallet holds 0.06 devnet SOL" };
   for (const asset of Object.keys(SERIES)) {
     try {
       const c = await card(asset);
@@ -135,20 +169,23 @@ async function keeper() {
       if (bb && bb.sol < 0.09) break;
     } catch (e) { opened.push({ asset, error: e.message }); }
   }
-  // Keep every open pool within ~2¢ of Kalshi's mid.
+  return { resolved, reclaimed, swept, faucet, opened, synced: await syncAll(), builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
+}
+
+/** Keep every open pool within ~2¢ of Kalshi's mid. */
+async function syncAll() {
   const synced = [];
   for (const d of await devnetMarkets()) {
     if (d.resolved || d.endTs - Date.now() / 1000 < 600) continue;
     const asset = assetOfTicker(tickerOf(d)); if (!asset) continue;
     try {
-      const lad = await ladder(asset);
-      const km = lad.markets.find((x) => x.ticker === tickerOf(d));
+      const km = tickerOf(d).startsWith(STANDING_EVENT + "-") ? await kalshiMarket(tickerOf(d)) : (await ladder(asset)).markets.find((x) => x.ticker === tickerOf(d));
       if (!km?.quoted || Math.abs(d.price - km.mid) <= 0.02) continue;
       synced.push(await pm.syncPrice(d.pda, km.mid));
     } catch (e) { synced.push({ pda: d.pda, error: e.message }); }
   }
   if (synced.length) forget("devnet");
-  return { resolved, reclaimed, opened, synced, builder: await pm?.builderBalances().catch((e) => ({ error: e.message })) };
+  return synced;
 }
 
 async function marketsView() {
@@ -195,6 +232,8 @@ async function fundVisitor(wallet, ip) {
   const b = await pm.balancesOf(wallet);
   if (b.usdc >= 10 && b.sol >= 0.003) return { funded: false, reason: "already has test funds", balances: b };
   const bb = await pm.builderBalances().catch(() => null);
+  // Devnet SOL is scarce: fund test wallets only while a market is open to trade, so the wallet keeps enough to open the next one.
+  if (!(await devnetMarkets()).some((d) => !d.resolved && d.endTs - Date.now() / 1000 > 300)) throw Object.assign(new Error("No devnet market is open to trade right now, so the demo is not handing out test funds. Every market already opened, traded and resolved is on the On Solana page, with its transactions."), { status: 503 });
   if (bb && (bb.sol < 0.006 || bb.usdc < 30)) throw Object.assign(new Error("The public pm-AMM faucet and the demo's builder wallet are both out of devnet SOL right now (Solana's public devnet faucets no longer serve scripts). Every market already opened, traded and resolved is on the On Solana page, with its transactions."), { status: 503 });
   fundLog.set(key, Date.now());
   const sig = await pm.fund(wallet, { sol: b.sol < 0.003 ? 0.0045 : 0, usdc: b.usdc < 10 ? 25 : 0.000001 });
