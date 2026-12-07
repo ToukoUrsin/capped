@@ -2,7 +2,7 @@
 
 Paste a Solana wallet: every SOL, ETH and BTC perp it holds on Jupiter Perps or Phoenix, the venue's own liquidation price, and the chance it is liquidated before 5 pm ET. Plus the same view as a Kalshi 5 pm contract mirrored on Solana (pm-AMM), which can't be liquidated.
 
-**Live:** https://hk-perps-and-prediction-m.fly.dev · **Film:** https://youtu.be/-Xt73-AygFw · **Technical video:** https://hk-perps-and-prediction-m.fly.dev/tech-video
+**Live:** https://hk-perps-and-prediction-m.fly.dev · **Film:** https://youtu.be/wltwoPKFyRg · **Technical video:** https://hk-perps-and-prediction-m.fly.dev/tech-video
 
 ## Real positions, live (Solana mainnet)
 
