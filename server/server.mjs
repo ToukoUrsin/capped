@@ -217,7 +217,7 @@ async function embed(wallet) {
     const money = (x) => "$" + Math.round(x).toLocaleString("en-US");
     const price = (x) => "$" + (x >= 1000 ? Math.round(x).toLocaleString("en-US") : x.toFixed(2));
     body = v.positions.length ? v.positions.map((p) => '<div class="p"><div class="h">' + escH(p.asset) + " " + escH(p.side) + (p.sizeUsd ? " · " + money(p.sizeUsd) : "") + " · " + escH(p.venue) + '</div>' +
-      (p.liq ? '<div class="o' + (p.odds >= 0.05 ? " r" : "") + '">' + pct(p.odds) + '</div><div class="s">chance of liquidation before 5 pm ET · liquidated at ' + price(p.liq) + " (" + Math.abs(p.distancePct).toFixed(1) + "% away)</div>" : '<div class="o">none</div><div class="s">no liquidation price on ' + escH(p.venue) + "</div>") + "</div>").join("")
+      (p.liq ? '<div class="o' + (p.odds >= 0.05 ? " r" : "") + '">' + pct(p.odds) + '</div><div class="s">chance of liquidation before 5 pm ET · liquidated at ' + price(p.liq) + " (" + Math.abs(p.distancePct).toFixed(1) + "% away)" + (Math.abs(p.distancePct) < 5 ? "; this close is like over 20× leverage, where the odds were never back-tested" : "") + "</div>" : '<div class="o">none</div><div class="s">no liquidation price on ' + escH(p.venue) + "</div>") + "</div>").join("")
       : '<div class="s">No open SOL, ETH or BTC perp on Jupiter Perps or Phoenix for this wallet.</div>';
   } catch (e) { body = '<div class="s">' + escH(e.message) + "</div>"; }
   return '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Capped</title><style>body{margin:0;font:14px/1.35 system-ui,sans-serif;background:#f5f3ee;color:#1a1a1a}.w{padding:12px}.p{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px}.h{font-weight:600}.o{font-size:30px;font-weight:700;margin:2px 0}.r{color:#b3261e}.s{color:#555;font-size:12px}a{color:#1a5f3f}</style><div class="w">' + body +
@@ -300,7 +300,7 @@ const server = http.createServer(async (req, res) => {
         const w = String(url.searchParams.get("wallet") || b.account || "").trim();
         let v; try { v = await positionsOf(w); } catch (e) { return out(400, { message: e.message }); }
         const pct = (x) => (x < 0.01 ? "under 1%" : Math.round(x * 100) + "%");
-        const lines = v.positions.map((p) => p.asset + " " + p.side + (p.sizeUsd ? " $" + Math.round(p.sizeUsd).toLocaleString("en-US") : "") + " on " + p.venue + ": " + (p.liq ? pct(p.odds) + " (liquidated at $" + (p.liq >= 1000 ? Math.round(p.liq).toLocaleString("en-US") : p.liq.toFixed(2)) + ", " + Math.abs(p.distancePct).toFixed(1) + "% away)" : "no liquidation price"));
+        const lines = v.positions.map((p) => p.asset + " " + p.side + (p.sizeUsd ? " $" + Math.round(p.sizeUsd).toLocaleString("en-US") : "") + " on " + p.venue + ": " + (p.liq ? pct(p.odds) + " (liquidated at $" + (p.liq >= 1000 ? Math.round(p.liq).toLocaleString("en-US") : p.liq.toFixed(2)) + ", " + Math.abs(p.distancePct).toFixed(1) + "% away" + (Math.abs(p.distancePct) < 5 ? "; this close is like over 20× leverage, where the odds were never back-tested" : "") + ")" : "no liquidation price"));
         const top = v.positions.find((p) => p.liq);
         return out(200, { type: "post", message: lines.length ? lines.join("; ") : "No open SOL, ETH or BTC perp on Jupiter Perps or Phoenix.",
           links: { next: { type: "inline", action: { type: "completed", icon, label: "Done",
