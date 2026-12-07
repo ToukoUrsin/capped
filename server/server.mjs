@@ -219,7 +219,7 @@ const server = http.createServer(async (req, res) => {
       if (!qa) return send(res, 400, { error: "add ?asset=SOL, BTC or ETH" });
       return send(res, 200, await card(assetOf(qa)));
     }
-    if (url.pathname === "/api/numbers") return send(res, 200, NUMBERS);
+    if (url.pathname === "/api/numbers" || url.pathname === "/numbers.json") return send(res, 200, NUMBERS);
     if (url.pathname === "/api/positions") return send(res, 200, await positionsOf(String(url.searchParams.get("wallet") || "").trim()));
     if (url.pathname === "/api/live") return send(res, 200, await liveData());
     if (url.pathname === "/api/featured") return send(res, 200, await featured());
