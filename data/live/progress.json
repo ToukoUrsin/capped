@@ -79,8 +79,8 @@
    "brierRaw": 0.183069
   }
  ],
- "changedOwnersChecked": 702,
- "apiCalls": 702,
+ "changedOwnersChecked": 714,
+ "apiCalls": 714,
  "liquidations": [
   {
    "position": "4qNzKfRePzSYmA8eNBr7qhhKkRkPgePAUG6a9GKGroJr",
@@ -401,10 +401,10 @@
    "sizeUsd": 7321.53,
    "liqPrice": 46768.652404,
    "cardOdds": 0.669936,
-   "tx": "4b6QMVuPKSNBwrhj7L6DukD6wKPMfKrHMuTGNSLcCr96qTyqJjXDKvdX2xCjkiktrydQTjnRTpUQh1Zf2bdkiKuf",
-   "time": 1796608856,
-   "price": 46971.14,
-   "size": 7427.06
+   "tx": "4DuwArghWYAhvfpVeD3e9NCFSqrE96kFvXegySRxLATo7mhcEnQpxFqGJuJBubCMamF8PfDc1GyUo9JmiftSZA6y",
+   "time": 1796612460,
+   "price": 47378.45,
+   "size": 10132.32
   },
   {
    "position": "EqVyya9DHS59NUy2bQi1KowQkAqo42Xj92N2ywQ8HuyK",
@@ -497,10 +497,10 @@
    "sizeUsd": 4918.88,
    "liqPrice": 1439.160295,
    "cardOdds": 0.670236,
-   "tx": "3CtMZVYSJ9EEhcYJBqhtcijsCpwQKs3hGDyePiuCCj7HparXF5ZjhPUUDkco4t54yGzDkjiAinYiPRAvHkt68geT",
-   "time": 1796608835,
-   "price": 1450.86,
-   "size": 9607.58
+   "tx": "ncU1w9kHKEtMZ4vHTj9QH1XCkwcS66NYsqfEELtMY4MYB73zq9sur6sxyBVR2pWw7YmTPvwFE2NHhrdquvwGhek",
+   "time": 1796612279,
+   "price": 1471.15,
+   "size": 5590.53
   },
   {
    "position": "CKE4bHPCM9pssEGS3UXeLY15McrDQZesWbigqLmvySs6",
@@ -563,8 +563,8 @@
    "size": 2989.3
   }
  ],
- "resolvedAt": "2026-12-07T08:42:07.697Z",
+ "resolvedAt": "2026-12-07T08:57:02.524Z",
  "partial": true,
- "until": "2026-12-07T08:37:01.000Z",
+ "until": "2026-12-07T08:52:01.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
