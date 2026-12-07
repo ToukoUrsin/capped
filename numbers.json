@@ -417,40 +417,275 @@
  "live": {
   "generated_from": "scripts/numbers-live.mjs on data/live (written by scripts/live.mjs)",
   "board": {
-   "at": "2026-12-07T00:37:32.063Z",
-   "positions": 4725,
-   "size_usd": 53558567,
+   "at": "2026-12-07T22:37:28.088Z",
+   "positions": 4800,
+   "size_usd": 58850524,
    "by_asset": {
-    "SOL": 2753,
-    "ETH": 481,
-    "BTC": 1491
+    "SOL": 2831,
+    "ETH": 473,
+    "BTC": 1496
    },
-   "expected_liquidations_before_5pm_et": 251.65,
-   "over_10pct": 747,
-   "horizon_hours": 21.37,
-   "accounts_scanned": 896806,
+   "expected_liquidations_before_5pm_et": 307.75,
+   "over_10pct": 905,
+   "horizon_hours": 23.38,
+   "accounts_scanned": 897187,
    "program": "PERPHjGBqRHArX4DySjwM6UJHiR3sWAatqfdBS2qQJu",
    "formula_check": {
     "maintenance": 0.0021,
     "closeFee": 0.0006,
     "checked": 12,
-    "medianErrorOfDistance": 0.00025430359072386755,
-    "maxErrorOfDistance": 0.011364583178501617
+    "medianErrorOfDistance": 0.0013595826291151877,
+    "maxErrorOfDistance": 0.046041240238866146
    },
    "phoenix_sample": {
-    "positions": 18,
-    "with_liquidation_price": 10
+    "positions": 10,
+    "with_liquidation_price": 3
    }
   },
   "forward_test": {
    "protocol": "data/live/PROTOCOL.md",
-   "days": [],
+   "days": [
+    {
+     "date": "2026-12-07",
+     "snapshot": "0907",
+     "positions": 4730,
+     "expected": 137.72,
+     "liquidated": 118,
+     "brier_card": 0.013852,
+     "brier_constant": 0.024325,
+     "brier_raw": 0.013375,
+     "expected_raw": 170.22,
+     "by_leverage": [
+      {
+       "leverage": "3-20x (back-tested range)",
+       "positions": 4128,
+       "expected": 28.55,
+       "liquidated": 7,
+       "brierCard": 0.001718,
+       "expectedRaw": 21.5,
+       "brierRaw": 0.001745
+      },
+      {
+       "leverage": "over 20x (never back-tested)",
+       "positions": 595,
+       "expected": 109.16,
+       "liquidated": 111,
+       "brierCard": 0.098192,
+       "expectedRaw": 148.72,
+       "brierRaw": 0.094215
+      }
+     ],
+     "buckets": [
+      {
+       "range": [
+        0,
+        0.01
+       ],
+       "positions": 3948,
+       "expected": 3.27,
+       "liquidated": 1
+      },
+      {
+       "range": [
+        0.01,
+        0.05
+       ],
+       "positions": 187,
+       "expected": 4.88,
+       "liquidated": 2
+      },
+      {
+       "range": [
+        0.05,
+        0.15
+       ],
+       "positions": 250,
+       "expected": 23.19,
+       "liquidated": 1
+      },
+      {
+       "range": [
+        0.15,
+        0.35
+       ],
+       "positions": 225,
+       "expected": 50.81,
+       "liquidated": 38
+      },
+      {
+       "range": [
+        0.35,
+        1
+       ],
+       "positions": 120,
+       "expected": 55.56,
+       "liquidated": 76
+      }
+     ]
+    },
+    {
+     "date": "2026-12-07",
+     "snapshot": "1307",
+     "positions": 4739,
+     "expected": 99.04,
+     "liquidated": 68,
+     "brier_card": 0.009088,
+     "brier_constant": 0.014143,
+     "brier_raw": 0.009261,
+     "expected_raw": 116.51,
+     "by_leverage": [
+      {
+       "leverage": "3-20x (back-tested range)",
+       "positions": 4133,
+       "expected": 15.82,
+       "liquidated": 5,
+       "brierCard": 0.001034,
+       "expectedRaw": 9.79,
+       "brierRaw": 0.000905
+      },
+      {
+       "leverage": "over 20x (never back-tested)",
+       "positions": 599,
+       "expected": 83.22,
+       "liquidated": 63,
+       "brierCard": 0.064769,
+       "expectedRaw": 106.72,
+       "brierRaw": 0.067022
+      }
+     ],
+     "buckets": [
+      {
+       "range": [
+        0,
+        0.01
+       ],
+       "positions": 4101,
+       "expected": 3.23,
+       "liquidated": 0
+      },
+      {
+       "range": [
+        0.01,
+        0.05
+       ],
+       "positions": 191,
+       "expected": 5.16,
+       "liquidated": 1
+      },
+      {
+       "range": [
+        0.05,
+        0.15
+       ],
+       "positions": 200,
+       "expected": 17.74,
+       "liquidated": 1
+      },
+      {
+       "range": [
+        0.15,
+        0.35
+       ],
+       "positions": 192,
+       "expected": 45.99,
+       "liquidated": 32
+      },
+      {
+       "range": [
+        0.35,
+        1
+       ],
+       "positions": 55,
+       "expected": 26.91,
+       "liquidated": 34
+      }
+     ]
+    },
+    {
+     "date": "2026-12-07",
+     "snapshot": "1921",
+     "positions": 4723,
+     "expected": 250.8,
+     "liquidated": 170,
+     "brier_card": 0.023625,
+     "brier_constant": 0.034698,
+     "brier_raw": 0.0291,
+     "expected_raw": 329.3,
+     "by_leverage": [
+      {
+       "leverage": "3-20x (back-tested range)",
+       "positions": 4110,
+       "expected": 82.49,
+       "liquidated": 32,
+       "brierCard": 0.007697,
+       "expectedRaw": 83.76,
+       "brierRaw": 0.008629
+      },
+      {
+       "leverage": "over 20x (never back-tested)",
+       "positions": 606,
+       "expected": 168.27,
+       "liquidated": 138,
+       "brierCard": 0.131927,
+       "expectedRaw": 245.53,
+       "brierRaw": 0.168273
+      }
+     ],
+     "buckets": [
+      {
+       "range": [
+        0,
+        0.01
+       ],
+       "positions": 3410,
+       "expected": 4.36,
+       "liquidated": 3
+      },
+      {
+       "range": [
+        0.01,
+        0.05
+       ],
+       "positions": 392,
+       "expected": 9,
+       "liquidated": 2
+      },
+      {
+       "range": [
+        0.05,
+        0.15
+       ],
+       "positions": 298,
+       "expected": 28.06,
+       "liquidated": 5
+      },
+      {
+       "range": [
+        0.15,
+        0.35
+       ],
+       "positions": 377,
+       "expected": 94.61,
+       "liquidated": 45
+      },
+      {
+       "range": [
+        0.35,
+        1
+       ],
+       "positions": 246,
+       "expected": 114.78,
+       "liquidated": 115
+      }
+     ]
+    }
+   ],
    "progress": {
     "date": "2026-12-07",
     "snapshot": "1921",
-    "until": "2026-12-07T00:38:58.000Z",
+    "until": "2026-12-07T21:52:01.000Z",
     "expected_by_5pm": 250.8,
-    "liquidated_so_far": 2
+    "liquidated_so_far": 170
    }
   }
  }
