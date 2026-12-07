@@ -180,4 +180,23 @@ async function sweep() {
   return { closed: accs.length, signatures: out };
 }
 
-module.exports = { sweep, reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };
+/** When new test wallets can't get devnet SOL: the builder signs the visitor's test buy itself (the same pm-AMM swap; costs only the 0.000005 SOL fee when its token accounts exist). */
+async function demoBuy(pda, side, usdc) {
+  const { conn, client: c, kp } = client();
+  if (!kp) throw new Error("builder wallet not configured");
+  const spl = require("@solana/spl-token");
+  const key = new PublicKey(pda);
+  const ataOf = (m) => spl.getAssociatedTokenAddressSync(m, kp.publicKey);
+  const read = (m) => conn.getTokenAccountBalance(ataOf(m), "confirmed").then((b) => Number(b.value.amount)).catch(() => null);
+  const [y0, n0, sol] = await Promise.all([read(c.yesMint(key)), read(c.noMint(key)), conn.getBalance(kp.publicKey)]);
+  if ((y0 === null || n0 === null) && sol < 4600000) throw Object.assign(new Error("The demo wallet has no token account for this market and not enough devnet SOL to open one."), { status: 503 });
+  if (sol < 20000) throw Object.assign(new Error("The demo wallet is out of devnet SOL even for fees."), { status: 503 });
+  const t0 = Date.now();
+  const sig = await c.send.swap(key, side === "yes" ? "usdcToYes" : "usdcToNo", Math.round(usdc * 1e6), 0);
+  const ms = Date.now() - t0;
+  const after = await read(side === "yes" ? c.yesMint(key) : c.noMint(key));
+  const tokens = ((after || 0) - ((side === "yes" ? y0 : n0) || 0)) / 1e6;
+  return { signature: sig, tokens, avgPrice: tokens > 0 ? usdc / tokens : null, ms, wallet: kp.publicKey.toBase58() };
+}
+
+module.exports = { demoBuy, sweep, reclaim, addLiquidity, syncPrice, listMarkets, createMarket, resolveMarket, resolveTx, txCount, builderBalances, balancesOf, fund, PROGRAM_ID: PROGRAM_ID.toBase58(), USDC_MINT: USDC_MINT.toBase58() };

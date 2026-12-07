@@ -261,7 +261,7 @@ function bindTrade(c: Card | null) {
 // ------------------------------------------------------------------ Solana sheet
 type Step = { text: string; sig?: string; acc?: string };
 const dev = { busy: "" as string, err: "" as string, ticker: "" as string, pda: "" as string, seed: 0, price: null as number | null, resolved: false, winner: null as string | null, endTs: 0,
-  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[], lastRun: null as null | { pda: string; ticker: string; question: string; winner: string | null; endTs: number }, fallback: null as null | { asked: string; ticker: string; question: string; standing?: boolean } };
+  wallet: "" as string, usdc: null as number | null, size: 5, quote: null as null | { usdc: number; side: string; tokens: number; avgPrice: number }, pos: { yes: 0, no: 0 }, log: [] as Step[], lastRun: null as null | { pda: string; ticker: string; question: string; winner: string | null; endTs: number }, fallback: null as null | { asked: string; ticker: string; question: string; standing?: boolean }, demo: false, demoPos: { yes: 0, no: 0 } };
 
 let sheetAt = 0;
 function openSheet() { sheetAt = Date.now(); st.sheet = true; history.pushState({}, "", "/#solana"); renderTrade(); prepare(); }
@@ -272,8 +272,8 @@ async function devnetMod() { return import("./devnet"); }
 async function prepare() {
   const c = st.card; if (!c) return;
   const k = contractFor(c, st.side); if (!k) return;
-  if (dev.ticker !== k.m.ticker) Object.assign(dev, { ticker: k.m.ticker, fallback: null, pda: "", price: null, resolved: false, winner: null, log: [], err: "" });
-  if (dev.busy || dev.pda) { refresh(); return; }
+  if (dev.ticker !== k.m.ticker) Object.assign(dev, { ticker: k.m.ticker, fallback: null, pda: "", price: null, resolved: false, winner: null, log: [], err: "", demo: false, demoPos: { yes: 0, no: 0 } });
+  if (dev.busy || dev.pda || dev.demo) { refresh(); return; }
   dev.busy = "Opening this contract on Solana devnet…"; renderTrade();
   try {
     const walletP = devnetMod().then((x) => x.wallet());
@@ -287,7 +287,14 @@ async function prepare() {
     else dev.log.push(j.reused ? { text: "Market already open on devnet for this contract.", acc: j.pda } : { text: "Opened the market at Kalshi's mid price, " + Math.round(j.initialPriceBps / 100) + "¢.", sig: j.signature || undefined, acc: j.pda });
     if (j.synced?.signatures?.length) dev.log.push({ text: "Pool had drifted; our keeper traded it back toward Kalshi's mid (" + Math.round(j.synced.from * 100) + "¢ → " + Math.round(j.synced.to * 100) + "¢, test money).", sig: j.synced.signatures[j.synced.signatures.length - 1] });
     dev.busy = "Setting up a test wallet in this browser…"; renderTrade();
-    const w = await walletP;
+    let w;
+    try { w = await walletP; } catch (e) {
+      // New test wallets can't get devnet SOL: Capped's demo wallet signs the visitor's test buy instead (same swap, same pool).
+      if (!/devnet SOL|fund the test wallet/i.test(String((e as Error)?.message || e))) throw e;
+      dev.demo = true; dev.busy = "";
+      dev.log.push({ text: "Devnet SOL for new test wallets has run out (Solana's public faucets no longer serve scripts), so Capped's demo wallet signs your test buy: the same pm-AMM swap on the same pool, test money." });
+      await refresh(); renderTrade(); return;
+    }
     dev.wallet = w.address; dev.usdc = w.balances.usdc;
     if (w.faucetSig) dev.log.push({ text: "Test mUSDC from the pm-AMM faucet.", sig: w.faucetSig });
     if (w.funded) dev.log.push({ text: "Test wallet funded (" + w.funded + ").", sig: w.sig });
@@ -299,6 +306,16 @@ async function prepare() {
 
 async function refresh() {
   if (!dev.pda) return;
+  if (dev.demo) {
+    try {
+      const x = await devnetMod(), mk = await x.market(dev.pda);
+      dev.price = mk.state.price; dev.resolved = mk.state.resolved; dev.winner = mk.state.winner; dev.pos = { ...dev.demoPos };
+      const k = st.card ? contractFor(st.card, st.side) : null;
+      dev.quote = k && !dev.resolved ? { ...(await x.quote(dev.pda, k.buy, dev.size)), side: k.buy } : null;
+    } catch (e) { dev.err = (await devnetMod()).friendlyError(e); }
+    if (st.sheet) renderTrade();
+    return;
+  }
   try {
     const x = await devnetMod();
     const [mk, pos, bal] = await Promise.all([x.market(dev.pda), x.position(dev.pda), x.balances()]);
@@ -313,6 +330,16 @@ async function buy(side: "yes" | "no") {
   if (dev.busy || !dev.pda) return;
   dev.err = ""; dev.busy = "Sending your trade to Solana devnet…"; renderTrade();
   try {
+    if (dev.demo) {
+      const t0 = performance.now(), size = dev.size;
+      const r = await fetch("/api/demo-buy", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pda: dev.pda, side, usdc: size }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || "server error");
+      dev.demoPos[side] += j.tokens;
+      dev.busy = ""; await refresh();
+      dev.log.push({ text: "Bought " + j.tokens.toFixed(2) + " " + side.toUpperCase() + " for " + size + " mUSDC (average " + Math.round(j.avgPrice * 100) + "¢) in Capped's demo wallet, confirmed in " + ((performance.now() - t0) / 1000).toFixed(1) + " s.", sig: j.signature });
+      renderTrade(); return;
+    }
     const x = await devnetMod();
     const t0 = performance.now();
     const before = dev.pos[side];
@@ -355,19 +382,19 @@ function sheetHtml(c: Card) {
   const q = dev.fallback ? esc(dev.fallback.question.replace(">=", "at or above").replace("5pm", "5 pm")) + (k.buy === "no" ? " (you buy NO)" : "") : esc(c.asset) + " " + (k.buy === "yes" ? "at or above " : "below ") + strikeTxt(k.m.strike) + " at 5 pm ET";
   const step = (n: number, done: boolean, title: string, body: string) => '<li class="' + (done ? "done" : "") + '"><span class="dot">' + (done ? ICON.ok : n) + "</span><div><b>" + title + "</b>" + body + "</div></li>";
   const s1 = dev.pda ? '<p>Mirrors Kalshi <span class="mono">' + esc(dev.fallback?.ticker || dev.ticker) + "</span>, opened at Kalshi's mid, " + Math.round(dev.seed / 100) + "¢ (Kalshi's ask is what you would pay there). " + ext(solscan("account", dev.pda), "Market") + "</p>" : "<p>Mirror the Kalshi contract as a pm-AMM market, at Kalshi's mid price.</p>";
-  const s2 = dev.wallet ? '<p>A test wallet in this browser ' + ext(solscan("account", dev.wallet), '<span class="mono">' + dev.wallet.slice(0, 4) + "…" + dev.wallet.slice(-4) + "</span>") + (dev.usdc != null ? " holds " + dev.usdc.toFixed(2) + " mUSDC (test money)." : "") + "</p>" : "<p>No extension, no seed phrase: a devnet wallet is made here and funded with test mUSDC.</p>";
-  const held = dev.pos.yes || dev.pos.no ? '<p class="held">You hold ' + [dev.pos.yes ? dev.pos.yes.toFixed(2) + " YES" : "", dev.pos.no ? dev.pos.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ") + ".</p>" : "";
+  const s2 = dev.demo ? "<p>New test wallets can't get devnet SOL right now, so Capped's demo wallet " + ext(solscan("account", "8W3JiEhCsnao1T1r7KwiArzwjxBp4TMy7tBy6R9NaWZX"), '<span class="mono">8W3J…NaWZX</span>') + " signs your test buy. Same pm-AMM swap, same pool, test money; after 5 pm ET the keeper claims its winnings.</p>" : dev.wallet ? '<p>A test wallet in this browser ' + ext(solscan("account", dev.wallet), '<span class="mono">' + dev.wallet.slice(0, 4) + "…" + dev.wallet.slice(-4) + "</span>") + (dev.usdc != null ? " holds " + dev.usdc.toFixed(2) + " mUSDC (test money)." : "") + "</p>" : "<p>No extension, no seed phrase: a devnet wallet is made here and funded with test mUSDC.</p>";
+  const held = dev.pos.yes || dev.pos.no ? '<p class="held">' + (dev.demo ? "Bought for you in the demo wallet: " : "You hold ") + [dev.pos.yes ? dev.pos.yes.toFixed(2) + " YES" : "", dev.pos.no ? dev.pos.no.toFixed(2) + " NO" : ""].filter(Boolean).join(" and ") + ".</p>" : "";
   const yesNow = dev.price != null ? (k.buy === "yes" ? dev.price : 1 - dev.price) : null;
   const s3 = dev.resolved ? "<p>Trading closed.</p>" + held : '<p>' + (yesNow != null ? "Pool price now " + cents(yesNow) + (dev.fallback ? ". " : " (Kalshi " + cents(k.price) + "). ") : "") + "</p>" +
     '<div class="sizes" role="group" aria-label="Test size">' + [2, 5, 10].map((n) => '<button class="chip' + (dev.size === n ? " on" : "") + '" data-size="' + n + '" aria-pressed="' + (dev.size === n) + '">' + n + " mUSDC</button>").join("") + "</div>" +
-    (dev.quote && dev.quote.usdc === dev.size && dev.quote.side === k.buy ? '<p class="fine">Quote from the pool: about ' + dev.quote.tokens.toFixed(2) + " " + k.buy.toUpperCase() + " at an average " + cents(dev.quote.avgPrice) + (yesNow != null ? " (pool " + cents(yesNow) + "; the gap is price impact). Slippage limit 1.5%." : ".") + "</p>" : "") +
-    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !dev.wallet ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · " + dev.size + " mUSDC</button>" + (dev.pos[k.buy] ? '<button class="secondary" data-sell="' + k.buy + '"' + (dev.busy ? " disabled" : "") + ">Sell my " + dev.pos[k.buy].toFixed(2) + " " + k.buy.toUpperCase() + " back to the pool</button>" : "") + '<p class="fine">Test sizes into a small devnet pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
-  const s4 = dev.resolved ? "<p>Resolved <b>" + esc(String(dev.winner).toUpperCase()) + "</b>, the same as Kalshi's official result.</p>" + ((k.buy === "yes" ? dev.pos.yes : dev.pos.no) && dev.winner === k.buy ? '<button class="primary" data-claim' + (dev.busy ? " disabled" : "") + ">Claim winnings</button>" : "")
+    (dev.quote && dev.quote.usdc === dev.size && dev.quote.side === k.buy ? '<p class="fine">Quote from the pool: about ' + dev.quote.tokens.toFixed(2) + " " + k.buy.toUpperCase() + " at an average " + cents(dev.quote.avgPrice) + (yesNow != null ? " (pool " + cents(yesNow) + "; the gap is price impact)." + (dev.demo ? "" : " Slippage limit 1.5%.") : ".") + "</p>" : "") +
+    '<button class="primary" data-buy="' + k.buy + '"' + (dev.busy || !dev.pda || !(dev.wallet || dev.demo) ? " disabled" : "") + ">Buy " + (k.buy === "yes" ? "YES" : "NO") + " · " + dev.size + " mUSDC</button>" + (dev.pos[k.buy] && !dev.demo ? '<button class="secondary" data-sell="' + k.buy + '"' + (dev.busy ? " disabled" : "") + ">Sell my " + dev.pos[k.buy].toFixed(2) + " " + k.buy.toUpperCase() + " back to the pool</button>" : "") + '<p class="fine">Test sizes into a small devnet pool, so you can see the price move. On Kalshi your $' + st.stake.toLocaleString("en-US") + " buys about " + Math.round(st.stake / k.price).toLocaleString("en-US") + " contracts.</p>" + held;
+  const s4 = dev.resolved ? "<p>Resolved <b>" + esc(String(dev.winner).toUpperCase()) + "</b>, the same as Kalshi's official result.</p>" + ((k.buy === "yes" ? dev.pos.yes : dev.pos.no) && dev.winner === k.buy && !dev.demo ? '<button class="primary" data-claim' + (dev.busy ? " disabled" : "") + ">Claim winnings</button>" : "")
     : (dev.fallback?.standing ? "<p>Kalshi settles this one at midnight ET on Jan 1, 2027 (after judging). Our keeper then writes the same result on-chain; winners claim 1 mUSDC per token. " : "<p>At 5 pm ET Kalshi settles. Our keeper writes the same result on-chain; winners claim 1 mUSDC per token. ") + '<a href="/markets" data-nav>Past markets</a></p>';
   const log = dev.log.map((l) => "<li>" + esc(l.text) + (l.sig ? " " + ext(solscan("tx", l.sig), "tx") : "") + "</li>").join("");
   return '<div class="scrim" data-close></div><aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><button class="x" data-close aria-label="Close">' + ICON.x + "</button>" +
     '<h2 id="sh-t">' + q + '</h2><p class="muted small">Same question as Kalshi, as an on-chain market on Solana devnet. Test money only.</p><ol class="steps">' +
-    step(1, !!dev.pda, "Market on Solana", s1) + step(2, !!dev.wallet, "Your test wallet", s2) + step(3, !!(dev.pos.yes || dev.pos.no), "Buy", s3) + step(4, dev.resolved, dev.fallback?.standing ? "Jan 1, 2027: resolve and claim" : "5 pm ET: resolve and claim", s4) + "</ol>" +
+    step(1, !!dev.pda, "Market on Solana", s1) + step(2, !!(dev.wallet || dev.demo), dev.demo ? "Wallet" : "Your test wallet", s2) + step(3, !!(dev.pos.yes || dev.pos.no), "Buy", s3) + step(4, dev.resolved, dev.fallback?.standing ? "Jan 1, 2027: resolve and claim" : "5 pm ET: resolve and claim", s4) + "</ol>" +
     (dev.busy ? '<p class="busy" role="status"><span class="spin"></span>' + esc(dev.busy) + "</p>" : "") + (dev.err ? '<div class="note bad" role="alert">' + esc(dev.err) + ' <button class="link" data-again>Try again</button></div>' : "") +
     (dev.err && /devnet SOL|test funds/.test(dev.err) ? '<div class="note">This exact flow ran end to end from the live site on Dec 6: Kalshi\'s KXSOLD-26DEC0617-T60.9999 opened on Solana devnet at Kalshi\'s 68¢ (' + ext(solscan("tx", "5hxqUi19sA6xbBfhequ1Cs5cUPAPPg5XkxcTUQQeQAGdATW83qRXmoU82iXiKBH8HM8kkMZ989MmB3UdnmeXtNt8"), "tx") + "), a fresh test wallet was funded (" + ext(solscan("tx", "39sJSHmnK9a9QNPJSSPAwpmK6mYRMkWf5rYBKv2N6cm6vWUYvu4HnYWqFoKdqebHv26xRwLsRgoyjKp2iNZNhy4i"), "tx") + "), 7.08 YES were bought for 5 mUSDC (" + ext(solscan("tx", "4AjQpFa2QmhwToYT42BrgnjDJLhbVUwCuhWTpGuU5aYtmPBQupg3N5qHcqnAwZNfbm3SU5mWmxGW4oX6csEG2FN"), "tx") + "), the keeper resolved it YES to Kalshi's result and the winnings were claimed (" + ext(solscan("tx", "5Bm5Cy2pjkrGfuHN8C19KRDpbiGz9ngvKcfzdd7rBK2dP8gsiuBCNJ8aykV86hKsUoebReLfA4RnsEBcUAt4iPte"), "tx") + ').</div>' : "") +
     (dev.err && dev.lastRun ? '<div class="note">The most recent ' + esc(dev.lastRun.ticker.split("-")[0].replace("KX", "").replace(/D$/, "")) + " market ran end to end: “" + esc(dev.lastRun.question.replace(">=", "at or above").replace("5pm", "5 pm")) + "” for " + new Date(dev.lastRun.endTs * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) + ", resolved <b>" + esc(String(dev.lastRun.winner).toUpperCase()) + "</b> on-chain to Kalshi's result. " + ext(solscan("account", dev.lastRun.pda), "Market account") + ' · <a href="/markets" data-nav>every market, trade and resolution</a></div>' : "") +

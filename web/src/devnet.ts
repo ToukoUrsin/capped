@@ -40,8 +40,7 @@ export async function balances(): Promise<Balances> {
 }
 
 export async function market(pda: string) {
-  await wallet();
-  const [m] = await fetchMarkets(client!, [new PublicKey(pda)]);
+  const [m] = await fetchMarkets(client || quiet().client, [new PublicKey(pda)]);
   if (!m) throw new Error("market not found on devnet yet, try again in a few seconds");
   return { account: m, state: marketState(m) };
 }

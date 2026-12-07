@@ -224,6 +224,21 @@ async function embed(wallet) {
     '<div class="s">Live from Solana mainnet. <a href="https://hk-perps-and-prediction-m.fly.dev/?wallet=' + encodeURIComponent(wallet) + '" target="_blank" rel="noopener">Capped: the full card and the capped version</a></div></div>';
 }
 
+const demoLog = new Map();
+async function demoBuy(b, ip) {
+  if (!pm) throw new Error("devnet disabled");
+  const side = b.side === "no" ? "no" : b.side === "yes" ? "yes" : null, usdc = Number(b.usdc);
+  if (!side || ![2, 5, 10].includes(usdc)) throw Object.assign(new Error("side must be yes or no, size 2, 5 or 10 mUSDC"), { status: 400 });
+  const m = (await devnetMarkets()).find((d) => d.pda === String(b.pda || ""));
+  if (!m || m.resolved || m.endTs - Date.now() / 1000 < 300) throw Object.assign(new Error("that market is not open for trading"), { status: 400 });
+  const hr = Date.now() - 3600000, mine = (demoLog.get(ip) || []).filter((t) => t > hr), all = [...demoLog.values()].flat().filter((t) => t > hr).length;
+  if (mine.length >= 6 || all >= 120) throw Object.assign(new Error("Enough test buys from here for this hour; try again later."), { status: 429 });
+  demoLog.set(ip, [...mine, Date.now()]);
+  const r = await pm.demoBuy(m.pda, side, usdc);
+  forget("devnet");
+  return r;
+}
+
 const fundLog = new Map();
 async function fundVisitor(wallet, ip) {
   if (!pm) throw new Error("devnet disabled");
@@ -294,7 +309,7 @@ const server = http.createServer(async (req, res) => {
       }
       return out(405, { message: "use GET or POST" });
     }
-    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health", "/api/positions", "/api/live", "/api/featured"], postOnly = ["/api/mirror", "/api/fund", "/api/keeper"];
+    const getOnly = ["/api/card", "/api/numbers", "/api/markets", "/api/health", "/api/positions", "/api/live", "/api/featured"], postOnly = ["/api/mirror", "/api/fund", "/api/keeper", "/api/demo-buy"];
     if (postOnly.includes(url.pathname) && req.method !== "POST") return send(res, 405, { error: "use POST" });
     if (getOnly.includes(url.pathname) && req.method !== "GET" && req.method !== "HEAD") return send(res, 405, { error: "use GET" });
     if (url.pathname === "/api/card") {
@@ -313,7 +328,8 @@ const server = http.createServer(async (req, res) => {
       if (!b.ticker) return send(res, 400, { error: "add a Kalshi ticker, like {\"asset\":\"SOL\",\"ticker\":\"KXSOLD-...\"}" });
       return send(res, 200, await mirror(assetOf(b.asset), String(b.ticker || "")));
     }
-    if (url.pathname === "/api/fund" && req.method === "POST") { const b = await readBody(req); return send(res, 200, await fundVisitor(String(b.wallet || ""), ip)); }
+    if (url.pathname === "/api/demo-buy" && req.method === "POST") { const b = await readBody(req); return send(res, 200, await demoBuy(b, ip)); }
+    if (url.pathname === "/api/fund" && req.method === "POST") { const b = await readBody(req); return send(res, 200, await fundVisitor(String(b.wallet || ""), ip).catch((e) => { if (e.status === 503 || e.status === 429) return { funded: false, error: e.message }; throw e; })); }
     if (url.pathname === "/api/keeper" && req.method === "POST") {
       if (!tokenOk(String(req.headers["x-keeper-token"] || ""))) return send(res, 401, { error: "keeper token required" });
       return send(res, 200, await keeper());
