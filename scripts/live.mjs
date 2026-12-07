@@ -14,7 +14,7 @@ import { card } from "../server/card.mjs";
 import { liqOdds, next5pmET, etDate, etHM } from "../server/odds.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const LIVE = path.join(ROOT, "data", "live");
+export const LIVE = process.env.LIVE_DIR || path.join(ROOT, "data", "live");
 const RPC = `https://mainnet.helius-rpc.com/?api-key=${process.env.HELIUS_API_KEY}`;
 const JUP = "https://perps-api.jup.ag/v1";
 const PHX = "https://perp-api.phoenix.trade";
@@ -117,11 +117,12 @@ export async function snapshot({ keep = false, phoenix = true } = {}) {
   return snap;
 }
 
-export async function resolve(date, hhmm) {
+export async function resolve(date, hhmm, { partial = false } = {}) {
   const f = path.join(LIVE, date, hhmm + ".json.gz");
   const snap = JSON.parse(zlib.gunzipSync(fs.readFileSync(f)));
   const at = Date.parse(snap.at) / 1000, endTs = snap.endTs;
-  if (Date.now() / 1000 < endTs + 300) throw new Error("5 pm ET has not passed yet for " + date);
+  if (!partial && Date.now() / 1000 < endTs + 300) throw new Error("5 pm ET has not passed yet for " + date);
+  const until = partial ? Math.min(endTs, Math.floor(Date.now() / 1000)) : endTs;
   const rows = snap.rows, changed = new Set();
   for (let i = 0; i < rows.length; i += 100) {
     const chunk = rows.slice(i, i + 100);
@@ -136,9 +137,9 @@ export async function resolve(date, hhmm) {
   }
   const liqd = new Map(); let calls = 0;
   for (const owner of changed) {
-    const j = await getJson(`${JUP}/trades?walletAddress=${owner}&createdAtAfter=${Math.floor(at)}&createdAtBefore=${endTs}&end=200`).catch(() => null);
+    const j = await getJson(`${JUP}/trades?walletAddress=${owner}&createdAtAfter=${Math.floor(at)}&createdAtBefore=${until}&end=200`).catch(() => null);
     calls++;
-    for (const t of j?.dataList || []) if (t.orderType === "Liquidation" && t.createdTime >= at && t.createdTime < endTs) liqd.set(t.positionPubkey, { tx: t.txHash, time: t.createdTime, price: Number(t.price), size: Number(t.size) });
+    for (const t of j?.dataList || []) if (t.orderType === "Liquidation" && t.createdTime >= at && t.createdTime < until) liqd.set(t.positionPubkey, { tx: t.txHash, time: t.createdTime, price: Number(t.price), size: Number(t.size) });
     await sleep(220);
   }
   const lab = rows.map((r) => ({ r, y: liqd.has(r[0]) ? 1 : 0 }));
@@ -153,8 +154,9 @@ export async function resolve(date, hhmm) {
     brierCard: +brier.toFixed(6), brierConstant: +brierBase.toFixed(6), constantNote: "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
     buckets, changedOwnersChecked: changed.size, apiCalls: calls,
     liquidations: lab.filter((x) => x.y).map((x) => ({ position: x.r[0], asset: x.r[2], side: x.r[3], sizeUsd: x.r[5], liqPrice: x.r[7], cardOdds: x.r[8], ...liqd.get(x.r[0]) })).sort((a, b) => b.sizeUsd - a.sizeUsd),
-    resolvedAt: new Date().toISOString(), labels: "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction",
+    resolvedAt: new Date().toISOString(), partial, until: new Date(until * 1000).toISOString(), labels: "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction",
   };
+  if (partial) { fs.writeFileSync(path.join(LIVE, "progress.json"), JSON.stringify({ ...out, liquidations: out.liquidations.slice(0, 40) }, null, 1)); return out; }
   fs.writeFileSync(path.join(LIVE, date, "result-" + hhmm + ".json"), JSON.stringify(out, null, 1));
   const idxF = path.join(LIVE, "results.json"), idx = fs.existsSync(idxF) ? JSON.parse(fs.readFileSync(idxF)) : [];
   const keepIdx = idx.filter((x) => !(x.date === date && x.snapshot === hhmm));
@@ -162,6 +164,22 @@ export async function resolve(date, hhmm) {
   keepIdx.sort((a, b) => (a.date + a.snapshot).localeCompare(b.date + b.snapshot));
   fs.writeFileSync(idxF, JSON.stringify(keepIdx, null, 1));
   return out;
+}
+
+/** Intraday: how today's latest kept snapshot is doing so far (liquidations since the snapshot, up to now). */
+export async function progress() {
+  const days = fs.existsSync(LIVE) ? fs.readdirSync(LIVE).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)).sort() : [];
+  const now = Date.now() / 1000;
+  for (const d of days.reverse()) {
+    const snaps = fs.readdirSync(path.join(LIVE, d)).filter((x) => /^\d{4}\.json\.gz$/.test(x)).sort();
+    if (!snaps.length) continue;
+    const hhmm = snaps[snaps.length - 1].slice(0, 4);
+    const snap = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(LIVE, d, hhmm + ".json.gz"))));
+    if (snap.endTs < now) return { skipped: "latest kept snapshot is already past 5 pm ET: resolve-due handles it" };
+    const r = await resolve(d, hhmm, { partial: true });
+    return { date: d, snapshot: hhmm, expected: r.expected, liquidatedSoFar: r.liquidated, until: r.until };
+  }
+  return { skipped: "no kept snapshot" };
 }
 
 /** Resolve every kept snapshot whose 5 pm ET has passed and that has no result yet. */
@@ -181,6 +199,6 @@ export async function resolveDue() {
 
 if (import.meta.url === "file://" + process.argv[1]) {
   const [cmd, a, b] = process.argv.slice(2);
-  const run = cmd === "snapshot" ? snapshot({ keep: process.argv.includes("--keep") }) : cmd === "resolve" ? resolve(a, b) : cmd === "resolve-due" ? resolveDue().then((summary) => ({ summary })) : Promise.reject(new Error("snapshot [--keep] | resolve <date> <HHMM> | resolve-due"));
+  const run = cmd === "snapshot" ? snapshot({ keep: process.argv.includes("--keep") }) : cmd === "resolve" ? resolve(a, b) : cmd === "resolve-due" ? resolveDue().then((summary) => ({ summary })) : cmd === "progress" ? progress().then((summary) => ({ summary })) : Promise.reject(new Error("snapshot [--keep] | resolve <date> <HHMM> | resolve-due"));
   run.then((r) => console.log(JSON.stringify(r.summary || { ...r, liquidations: r.liquidations?.slice(0, 5) }, null, 1))).catch((e) => { console.error(e); process.exit(1); });
 }
