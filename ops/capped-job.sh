@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Capped scheduled jobs (replaces the GitHub Actions crons, which stopped: account billing lock). Runs from a dedicated clone.
 set -uo pipefail
-MODE="$1"; cd "/opt/capped/ops/live-clone"
-log() { echo "$(date -u +%FT%TZ) $MODE $*" >> "/opt/capped/ops/jobs.log"; }
+MODE="$1"; D="${CAPPED_OPS:-$(cd "$(dirname "$0")" && pwd)}"; cd "$D/live-clone"
+log() { echo "$(date -u +%FT%TZ) $MODE $*" >> "$D/jobs.log"; }
 if [ "$MODE" = keeper ]; then
   out=$(hsec exec --only CAPPED_KEEPER_TOKEN -- bash -c 'curl -sS --max-time 240 -X POST https://hk-perps-and-prediction-m.fly.dev/api/keeper -H "x-keeper-token: $CAPPED_KEEPER_TOKEN"' 2>&1 | head -c 1500)
   log "$out"
