@@ -6,11 +6,11 @@
  "horizonHours": 7.88,
  "positions": 4828,
  "expected": 140.93,
- "liquidated": 85,
- "brierCard": 0.011856,
- "brierRaw": 0.013048,
+ "liquidated": 89,
+ "brierCard": 0.011992,
+ "brierRaw": 0.012777,
  "expectedRaw": 172.53,
- "brierConstant": 0.017296,
+ "brierConstant": 0.018094,
  "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
  "buckets": [
   {
@@ -56,7 +56,7 @@
    ],
    "positions": 81,
    "expected": 37.78,
-   "liquidated": 48
+   "liquidated": 52
   }
  ],
  "byLeverage": [
@@ -73,14 +73,14 @@
    "leverage": "over 20x (never back-tested)",
    "positions": 652,
    "expected": 117.58,
-   "liquidated": 85,
-   "brierCard": 0.084428,
+   "liquidated": 89,
+   "brierCard": 0.085437,
    "expectedRaw": 157.79,
-   "brierRaw": 0.093294
+   "brierRaw": 0.091285
   }
  ],
- "changedOwnersChecked": 512,
- "apiCalls": 512,
+ "changedOwnersChecked": 540,
+ "apiCalls": 540,
  "liquidations": [
   {
    "position": "AkfaU67HDgzzZz8GiCgf5DfR3LrpbQb4UH85qJACaCia",
@@ -215,6 +215,18 @@
    "size": 16830.86
   },
   {
+   "position": "GTBnNZ6wcPsaTgX6aohQjgwdy9hxUCZGKDnBTPYCkh6V",
+   "asset": "BTC",
+   "side": "short",
+   "sizeUsd": 16141.58,
+   "liqPrice": 47927.866206,
+   "cardOdds": 0.436308,
+   "tx": "45ramfxhsziTZLzSk3bkz48vL2zstb8SCwFeRAEge9ECDhrjkwiXHHS7doWPP8eAk8RwiuDFkF9TC61wyQQ9yibx",
+   "time": 1796751548,
+   "price": 47057.97,
+   "size": 9365.43
+  },
+  {
    "position": "5g9XiTz4aoPT2wnSj5fgfq6Y1EXuVgBu8D9EcAd35b6i",
    "asset": "BTC",
    "side": "long",
@@ -311,6 +323,18 @@
    "size": 10364.79
   },
   {
+   "position": "8JTw2uU5A2Wvz524K1bh6tti2152yVV4S3uidxApPYSn",
+   "asset": "SOL",
+   "side": "short",
+   "sizeUsd": 8804.38,
+   "liqPrice": 60.423595,
+   "cardOdds": 0.394302,
+   "tx": "2nEatMWNuTdcb6gvefQVwVbDSmYe2Pqc5hVNqhWg7TCCXQjbdEEesPcM61usdaxfdsUTbj6fXnz29L7VbW3VJLZy",
+   "time": 1796752311,
+   "price": 59.92,
+   "size": 7276.34
+  },
+  {
    "position": "2FQCB9aEagRuAgoidWq9PmCyadMsv2Wg5yZQ5r7FuAaD",
    "asset": "SOL",
    "side": "long",
@@ -345,6 +369,18 @@
    "time": 1796740812,
    "price": 1436.37,
    "size": 9443.28
+  },
+  {
+   "position": "3HdU3EFW2UkdZA4airK4NZX1uBr43poDpWyTiFZE4LZX",
+   "asset": "ETH",
+   "side": "short",
+   "sizeUsd": 6518.02,
+   "liqPrice": 1457.256682,
+   "cardOdds": 0.415869,
+   "tx": "3CdeguJYzd6bTr3swAMNaFwYQGtW5tZQjQBqGX2Q5rfYSfchRLrCCgMk2C9jz3a4GQpMovNeaEFsNNxH1dGGaYrU",
+   "time": 1796750665,
+   "price": 1415.76,
+   "size": 3355.94
   },
   {
    "position": "GXeHgJPFgxfAWLWFwVctfwVwZ2UnAf4ahBk7WmF9NuEs",
@@ -525,46 +561,10 @@
    "time": 1796743504,
    "price": 58.72,
    "size": 2955.2
-  },
-  {
-   "position": "9wpL2ZNpVdN4n7s3jRU1sLw1GyzPhNcpYUQW228Ao1QK",
-   "asset": "SOL",
-   "side": "long",
-   "sizeUsd": 2795.39,
-   "liqPrice": 59.398809,
-   "cardOdds": 0.558886,
-   "tx": "275Y2gpDzwNbTvkAV5mhgZgHVSpzvRP1Xd2K7AmUkN5DF2i6egzWszwiKsrm6dgRSF4knKU58cHYin4C8BueXyCr",
-   "time": 1796741107,
-   "price": 59.39,
-   "size": 2795.39
-  },
-  {
-   "position": "F3HK7nexvXgo4WdZb2Shvy4tx1h2cJwix9Nu5NwaaDGe",
-   "asset": "SOL",
-   "side": "long",
-   "sizeUsd": 2681.74,
-   "liqPrice": 59.029463,
-   "cardOdds": 0.411759,
-   "tx": "3T8ZvTBGzXxdfBsgkPp3tkjvjR8b1XpcGoG7DDnqPww2oopbTatdknNWyWkfKHvjyExS83hEX9FN4umUR8NVn3cp",
-   "time": 1796741248,
-   "price": 59.02,
-   "size": 2681.74
-  },
-  {
-   "position": "7pN2mjsGBCnhMVu2yfCu6jXGcF5n7212XUS332fspE2t",
-   "asset": "ETH",
-   "side": "long",
-   "sizeUsd": 2625.97,
-   "liqPrice": 1419.4179,
-   "cardOdds": 0.296567,
-   "tx": "2q94uMg1juTWzg9KpU8VVj9AwSGMWmkaPzMkPFQi2Jg1z4fbSuX7rbiLd6YDKCwH9QmS25gwDunNmyPcLXrJ9Lo1",
-   "time": 1796741233,
-   "price": 1419.43,
-   "size": 2625.97
   }
  ],
- "resolvedAt": "2026-12-08T17:28:24.197Z",
+ "resolvedAt": "2026-12-08T17:56:12.809Z",
  "partial": true,
- "until": "2026-12-08T17:22:01.000Z",
+ "until": "2026-12-08T17:52:00.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
