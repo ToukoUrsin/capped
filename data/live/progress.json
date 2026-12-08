@@ -6,11 +6,11 @@
  "horizonHours": 7.88,
  "positions": 4828,
  "expected": 140.93,
- "liquidated": 6,
- "brierCard": 0.00777,
- "brierRaw": 0.015276,
+ "liquidated": 49,
+ "brierCard": 0.008856,
+ "brierRaw": 0.012158,
  "expectedRaw": 172.53,
- "brierConstant": 0.001241,
+ "brierConstant": 0.010046,
  "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
  "buckets": [
   {
@@ -47,7 +47,7 @@
    ],
    "positions": 305,
    "expected": 71.78,
-   "liquidated": 0
+   "liquidated": 9
   },
   {
    "range": [
@@ -56,7 +56,7 @@
    ],
    "positions": 81,
    "expected": 37.78,
-   "liquidated": 6
+   "liquidated": 40
   }
  ],
  "byLeverage": [
@@ -73,15 +73,51 @@
    "leverage": "over 20x (never back-tested)",
    "positions": 652,
    "expected": 117.58,
-   "liquidated": 6,
-   "brierCard": 0.054171,
+   "liquidated": 49,
+   "brierCard": 0.062213,
    "expectedRaw": 157.79,
-   "brierRaw": 0.10979
+   "brierRaw": 0.086699
   }
  ],
- "changedOwnersChecked": 85,
- "apiCalls": 85,
+ "changedOwnersChecked": 252,
+ "apiCalls": 252,
  "liquidations": [
+  {
+   "position": "AkfaU67HDgzzZz8GiCgf5DfR3LrpbQb4UH85qJACaCia",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 220501.98,
+   "liqPrice": 46810.063125,
+   "cardOdds": 0.366237,
+   "tx": "31Amiy2pKX78KvRyinGQRLeEDhWSxkSCqbnoG3VZrW264iUwDDPuiLgsdJpeqivnG2pXyoJCMRMAotiPTyXjEYnB",
+   "time": 1796741236,
+   "price": 46808.18,
+   "size": 220501.98
+  },
+  {
+   "position": "AGdLRoBRCnb3p27259GaCQ6R5rRVPsH9UR6o88uqEoEX",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 157155.14,
+   "liqPrice": 59.290025,
+   "cardOdds": 0.505386,
+   "tx": "3Hbz9xeipquyhvnQ1cpqzVxzMWFynJ8ytgcqrEyihdKBa35yJhyc8gWZUxQVF6rwysPxhcQwPCU5SHMgwKddCtDe",
+   "time": 1796741236,
+   "price": 59.09,
+   "size": 157155.14
+  },
+  {
+   "position": "BjFJGrgGtGrqX1DRb9edSNE6dYgtQskgJYynbPhEcszS",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 110137.78,
+   "liqPrice": 59.138583,
+   "cardOdds": 0.446762,
+   "tx": "ZPWnMHsgfPCdWPyhAXFSBF98bG9EEoMb1UjQy91EZrMsAYM1ynXPrpx587qhPifUvLMH1bpBRuzNEWKmisq8dsH",
+   "time": 1796741237,
+   "price": 59.05,
+   "size": 94265.77
+  },
   {
    "position": "Gbv4HxDjCiEBVpEQmtmtrjjjkjsUPvVhAHMhdZyJJNK8",
    "asset": "BTC",
@@ -93,6 +129,18 @@
    "time": 1796739674,
    "price": 47510.81,
    "size": 96518.42
+  },
+  {
+   "position": "EXZMWUAWC9DSpibEjxoHPzgDC13QyhG4YunhZr9Ca4qb",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 61932.98,
+   "liqPrice": 59.149338,
+   "cardOdds": 0.450491,
+   "tx": "HKH7fGPorwpKUczAZuVn5Z1B8NHaT8vkEvNmDA7f7QMuyzKKEyzjq2r8koKNV9uEWAdoWvrhtdwNVXywZ8oZGaw",
+   "time": 1796741232,
+   "price": 59.15,
+   "size": 61932.98
   },
   {
    "position": "9YfJEPGQSMJR8rTTb3nNsVCPn1cF1cMafT2fgNifQbW8",
@@ -119,6 +167,258 @@
    "size": 20046.1
   },
   {
+   "position": "FKmgE2JuvpsRqU5pi6TDqd1eLdbnAzAdVsoTS2oYzq5",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 17922.57,
+   "liqPrice": 59.117295,
+   "cardOdds": 0.439542,
+   "tx": "35GNZYyQnaUCNceCfVJS25qpNoWQ1NSP7re8fwCJZyv64VRFUVdtsxQKVcv6iZjNjV2mPNKmvUXr9KBYCnQx25yB",
+   "time": 1796741233,
+   "price": 59.12,
+   "size": 17922.57
+  },
+  {
+   "position": "FVwKasA7FtcPWbee3LRhoWxgwTbxvYzfoC1hd8wzgWNo",
+   "asset": "ETH",
+   "side": "long",
+   "sizeUsd": 16830.86,
+   "liqPrice": 1430.373203,
+   "cardOdds": 0.424278,
+   "tx": "2baAsky4sQsBm76dkQ9qzV1H4SwbG86YQVDj1r9V1NbyuodWF5fqGCfPocWr5x7sgXRYfYmmXikWeExWmX92Re3K",
+   "time": 1796741102,
+   "price": 1430.16,
+   "size": 16830.86
+  },
+  {
+   "position": "5g9XiTz4aoPT2wnSj5fgfq6Y1EXuVgBu8D9EcAd35b6i",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 15519.17,
+   "liqPrice": 46700.023323,
+   "cardOdds": 0.333042,
+   "tx": "37PGT1FZXbj6foP4y6thmXyykMD9XHhxYhmHjJysY97YiMX5VWYaCVtoZ4zXuEHjxTJf48vgHvdubqbpk2RAY47M",
+   "time": 1796741336,
+   "price": 46699.99,
+   "size": 15519.17
+  },
+  {
+   "position": "7WeGfkpiHVdycy9GoEjZzFtKWPV1np9e7VdNehV1vFF4",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 14440.18,
+   "liqPrice": 47022.84718,
+   "cardOdds": 0.445223,
+   "tx": "33zLijTKwc79cknuN1uaDSyAXm73UtyKeQGGB77JYMho6bGbgKJxx25K8G9eLusqoygWn28XqornZn2v5rAEgGKJ",
+   "time": 1796741104,
+   "price": 47014.88,
+   "size": 14440.18
+  },
+  {
+   "position": "DZmpNtBwPY5nX2Ygen2seuL5eKVnfFvij1MtUeqtyWiZ",
+   "asset": "ETH",
+   "side": "long",
+   "sizeUsd": 13085.43,
+   "liqPrice": 1417.258567,
+   "cardOdds": 0.277105,
+   "tx": "2X5RSmqrGmkNPweHRoAqhWe35S64KPxxSxgkA9SXyJGkizso8dBBgxhRno1t3fFY8RBioMtPgjZWdR8wfLFvYfgk",
+   "time": 1796741247,
+   "price": 1417.15,
+   "size": 13085.43
+  },
+  {
+   "position": "951Parcuw2goeXcyzdnZAdF8XQuQ4fj34PhYZR5sQh9n",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 12145.75,
+   "liqPrice": 59.00662,
+   "cardOdds": 0.405001,
+   "tx": "58gbrBKiCESzDpF6c2fLzpeCfajCGFh58S2JcjCFaw5PHvaMvaiKfs7KeEC4hEKhWgPiytxKTyYRBePXNDdVNSGK",
+   "time": 1796741248,
+   "price": 58.96,
+   "size": 12145.75
+  },
+  {
+   "position": "J14mNFrPsTwVEvDux4Mpb5ZJfowtUMAJRmGhmTRXmu7a",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 12049.23,
+   "liqPrice": 59.189957,
+   "cardOdds": 0.465104,
+   "tx": "P4UopvRC9s6mXZt1V1nyK8SrgTW8g7i3aaYt7KrXfsYDe7bffDZY87MnkWwQHrJjngxSd97WbC82hqAiqy4JCKQ",
+   "time": 1796741221,
+   "price": 59.19,
+   "size": 12049.23
+  },
+  {
+   "position": "2oXAaYZA7VJxnmezb8VQ7qvHY8uMpDnsG4NwTkjW1T4N",
+   "asset": "ETH",
+   "side": "long",
+   "sizeUsd": 6668.12,
+   "liqPrice": 1436.505014,
+   "cardOdds": 0.539337,
+   "tx": "5iZmfMhfQYLPvjh8SPBSL9pzPJdwnSDY8LECcYwvUbNqyn1B6YAKdp1w3yXioMg8SWSrjFinTyXEuKLQzw1u25vA",
+   "time": 1796740812,
+   "price": 1436.37,
+   "size": 9443.28
+  },
+  {
+   "position": "GXeHgJPFgxfAWLWFwVctfwVwZ2UnAf4ahBk7WmF9NuEs",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 6130.16,
+   "liqPrice": 46789.479584,
+   "cardOdds": 0.359714,
+   "tx": "5cDXDtGEzbMiHrNrNXKavoohWACQCHBpWJXp7FPiUC1j5Je2Ps4jwBrzHk5Da9mRDeg4yQJMui6HULXfvYRLeEXr",
+   "time": 1796741237,
+   "price": 46779.16,
+   "size": 6130.16
+  },
+  {
+   "position": "3y4ZM1KiSi1KPpwZE24zYCvrmbNV9PeYydyU6KJGt5FX",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 5026.31,
+   "liqPrice": 59.396802,
+   "cardOdds": 0.557775,
+   "tx": "2scEAARTDmxM3gVzPQsLjvST6SJ7pavDtHGLoknNQ5RSYc3NDYwgFyiP9FqrMvAs62mrzRq58P74Kyy4iyZ9qxfq",
+   "time": 1796741177,
+   "price": 59.33,
+   "size": 5997.15
+  },
+  {
+   "position": "7ZuMuZVQEMug66DtncndnBHYMEcnyYdiarMuy2SZkUhG",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 5000,
+   "liqPrice": 59.143597,
+   "cardOdds": 0.448494,
+   "tx": "4cWtUxhMyXgLb957s9bk75g3KJGpse4QSMzpVj6NRthnzqZFXni7GF5x8yS1BVVDvrbXM8f5qoLM4ygmfJZRKapq",
+   "time": 1796741233,
+   "price": 59.14,
+   "size": 5000
+  },
+  {
+   "position": "AzSGdBZBFwXdCC6iyjr7qFihjoD7sHi1nWyXQc5ri67N",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 4202.87,
+   "liqPrice": 59.1217,
+   "cardOdds": 0.441019,
+   "tx": "3FmgmcRGPgav9pRLxXQFn5YFMbyDJ2yA3u5FgZ995YFE6xN6ep3RbG5YJrAT5cqEHFRkw3gpMBkoHZprnKJcvadg",
+   "time": 1796741233,
+   "price": 59.12,
+   "size": 4202.87
+  },
+  {
+   "position": "A75QFd64ui5KR7SiLt4dJV7Mg43hYQJzd82DftHc2vFd",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 4070.45,
+   "liqPrice": 59.455238,
+   "cardOdds": 0.592696,
+   "tx": "2xPzQ7r3zjTaApNL5Enji6sRmFwHtDjEUp6szJ3rXApz8wHAWu5xc1ggmh4uJkuGDqX3tsLbxWKzVa6wXLMgRAnW",
+   "time": 1796741104,
+   "price": 59.45,
+   "size": 4070.45
+  },
+  {
+   "position": "3XYM76W7ThS5nrG9AzDy6jShRqP6PKKe4ZYrw1Rzm4oy",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 4000.47,
+   "liqPrice": 59.177314,
+   "cardOdds": 0.460462,
+   "tx": "5tgxS8S1JmJzePazWTfTZxsNLdifv6gZu68RQm5TRgTfDqfDkhKGWiuqBwJNS9d8B8yzrogTy9qyuNa3gqpMVQdZ",
+   "time": 1796741229,
+   "price": 59.18,
+   "size": 4000.47
+  },
+  {
+   "position": "7whZ9Rm3zpVB7NH8v41HTtjribnq2MkiLzM5JKfDHc5W",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 3802.24,
+   "liqPrice": 59.200258,
+   "cardOdds": 0.468952,
+   "tx": "3Dsf4HUXV9MATirfVX5urxWqrQuMDKmN7P9Xe5tk5ncPNtjgKHgnzLb4epGFJ93qNZFTZScZg9tR7Qj4uigrEFiN",
+   "time": 1796741219,
+   "price": 59.2,
+   "size": 3802.24
+  },
+  {
+   "position": "HEbsBdtjbiQS9jfN5iWfNBmeQWj5XotMFdFSx6FL9QU9",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 3020.59,
+   "liqPrice": 59.490811,
+   "cardOdds": 0.617132,
+   "tx": "4FhwBmNcAqnBi2Yxx2XnvwQvaGqzqJRv7sqs81sr2mWh18vb3C8GExXaUf1CXxDwYqe5ghuHMiYMEpWMqXZfMgRa",
+   "time": 1796740893,
+   "price": 59.49,
+   "size": 3020.59
+  },
+  {
+   "position": "9wpL2ZNpVdN4n7s3jRU1sLw1GyzPhNcpYUQW228Ao1QK",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 2795.39,
+   "liqPrice": 59.398809,
+   "cardOdds": 0.558886,
+   "tx": "275Y2gpDzwNbTvkAV5mhgZgHVSpzvRP1Xd2K7AmUkN5DF2i6egzWszwiKsrm6dgRSF4knKU58cHYin4C8BueXyCr",
+   "time": 1796741107,
+   "price": 59.39,
+   "size": 2795.39
+  },
+  {
+   "position": "F3HK7nexvXgo4WdZb2Shvy4tx1h2cJwix9Nu5NwaaDGe",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 2681.74,
+   "liqPrice": 59.029463,
+   "cardOdds": 0.411759,
+   "tx": "3T8ZvTBGzXxdfBsgkPp3tkjvjR8b1XpcGoG7DDnqPww2oopbTatdknNWyWkfKHvjyExS83hEX9FN4umUR8NVn3cp",
+   "time": 1796741248,
+   "price": 59.02,
+   "size": 2681.74
+  },
+  {
+   "position": "7pN2mjsGBCnhMVu2yfCu6jXGcF5n7212XUS332fspE2t",
+   "asset": "ETH",
+   "side": "long",
+   "sizeUsd": 2625.97,
+   "liqPrice": 1419.4179,
+   "cardOdds": 0.296567,
+   "tx": "2q94uMg1juTWzg9KpU8VVj9AwSGMWmkaPzMkPFQi2Jg1z4fbSuX7rbiLd6YDKCwH9QmS25gwDunNmyPcLXrJ9Lo1",
+   "time": 1796741233,
+   "price": 1419.43,
+   "size": 2625.97
+  },
+  {
+   "position": "EJg17HyujmeUYRYwTfqbAxjjfzmrhG7wos6Et9csptkj",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 2116.6,
+   "liqPrice": 46755.410466,
+   "cardOdds": 0.349249,
+   "tx": "2CBMQmacLMzW9ZYFesSLWrMksbZWUzhjcDDJzPEjUibTVrH3CnutREKv991FbPSr73uv3ZPqeCubmE9kghHN7KpU",
+   "time": 1796741247,
+   "price": 46755.48,
+   "size": 2116.6
+  },
+  {
+   "position": "8rb59wLJeX7jKz7cQ7d69ncVkNiLW8PJBo6wcbmDvjtG",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1871.03,
+   "liqPrice": 59.21855,
+   "cardOdds": 0.47594,
+   "tx": "2r45g6Vn9e9pG8EXiyCre9fgkWk9H6L9bjM77ufaS1QE3cDkyfH82XeiDVQaxAyJPvDJFXWb2Ev2cJ5f3gT8aHmz",
+   "time": 1796741218,
+   "price": 59.21,
+   "size": 1871.03
+  },
+  {
    "position": "FcBxbsCugQ1j76dWzTsyzLn85g57mhfRGNqPiZRFhLth",
    "asset": "BTC",
    "side": "long",
@@ -129,6 +429,30 @@
    "time": 1796740437,
    "price": 47207.85,
    "size": 1855.51
+  },
+  {
+   "position": "EaRUcdMSQvK3ftKZtuadsVCbEv2kUA5ED3eDR9Cdnz3M",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1471.56,
+   "liqPrice": 59.486897,
+   "cardOdds": 0.614299,
+   "tx": "3kyzCtdXEq761PpBafGtGGc3aUEibrPkrpw6DYLNFdASyuzBTLiuTEGJJC9z63ppZM5xXRsSzxoHP6trrGRuh12J",
+   "time": 1796740911,
+   "price": 59.49,
+   "size": 1471.56
+  },
+  {
+   "position": "8x1hzLEbCFaNjoq8edugm7Zb7zULR1VCZDV5pR9r9rtk",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 1447,
+   "liqPrice": 46710.565129,
+   "cardOdds": 0.336054,
+   "tx": "tD7nDLG5cG8KScAN771PSUb3HpVuSZFXTo9hoFJ5oaQaHxC8nVPe6pffD4kV6Y1qAqBmFAGovHbjJDozyAQ3SRt",
+   "time": 1796741335,
+   "price": 46710.22,
+   "size": 1447
   },
   {
    "position": "AQb1YpRpVhbfqwaYLMBKY9u1t4ASrWftN3tyJofDinTD",
@@ -143,20 +467,104 @@
    "size": 1386
   },
   {
-   "position": "XeefMSFBeS9mqtgTR5GZPE7vfymHLAYeD7NWFqchYhV",
+   "position": "BvHRgKVfsJL7GjduxabiMTvkKFVYhEXCi19abNUCn41A",
    "asset": "BTC",
    "side": "long",
-   "sizeUsd": 718.61,
-   "liqPrice": 47319.790664,
-   "cardOdds": 0.632826,
-   "tx": "58TGtMnWg27QqP4Nb6aUCzS7ytd8KUc1qJGpk1uqd4NawAKsNubo7Xw39P2nv6bwQrD25SE9DVQTTuvfHAnffsL2",
-   "time": 1796740382,
-   "price": 47315.01,
-   "size": 718.61
+   "sizeUsd": 1384.08,
+   "liqPrice": 46982.185519,
+   "cardOdds": 0.428142,
+   "tx": "6vg6CipH13AUzC4PwZeEbSvr9qNfAfnwVBnmaNjmuWfXEpmqxW5thj3nX2ARbjL9QGLnRELqVUp3rUUmpzLipeM",
+   "time": 1796741106,
+   "price": 46980.83,
+   "size": 1384.08
+  },
+  {
+   "position": "2JNaYtupz2yhEHYd5y9N5QCgJR51Rr8k8XKnmRzDAFpJ",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1310.96,
+   "liqPrice": 59.552827,
+   "cardOdds": 0.668238,
+   "tx": "3dDvou1kzcXJBnVoZSXwd2uhVKdjcC3jGQeZQKvyZ26St84iHpMx9oUwdRE9iKto4mit4FmyAn5BhSo9ouxqiboE",
+   "time": 1796740888,
+   "price": 59.55,
+   "size": 1310.96
+  },
+  {
+   "position": "6aGTR2zUm9ezd7APgBJvujH97d6kHSWJZGC4KPk3NoCC",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1209.5,
+   "liqPrice": 59.000428,
+   "cardOdds": 0.403198,
+   "tx": "5kNtZxxMK9WfjeLbc3i2tBB64Xs2pswRDSPZubL6Co57FfS6Qpg78w5ATL2v7Xd1XdYqskvftqmwqdHqVMPsynEc",
+   "time": 1796741248,
+   "price": 58.96,
+   "size": 1209.5
+  },
+  {
+   "position": "HPn5CxUECzkH9PytUnwRjtzJa6pETspM14SbzQtPNAbX",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1169.98,
+   "liqPrice": 59.476757,
+   "cardOdds": 0.607136,
+   "tx": "4wKy4nNHUVqEUHZZo5tSs211Zfb5swT21X25E5ajEBMnCS9Yfh1pEiHXMQa8uSHGE5Q9ECUvszDpiCjxUHGXr46G",
+   "time": 1796741103,
+   "price": 59.47,
+   "size": 1169.98
+  },
+  {
+   "position": "4kvjkNuoRXQCPJxgUUJGDJVWcYF16NSG998Fj5PFEJ5z",
+   "asset": "ETH",
+   "side": "long",
+   "sizeUsd": 1127.68,
+   "liqPrice": 1419.109102,
+   "cardOdds": 0.293701,
+   "tx": "8jYDqqRot7jrv5Gu8b6qt5konXKjkgTMdN8DeLJWQoWCcTJhFJZj5wF2cRdT3StizJVL6n7HRofS3JyQXV3Fr6s",
+   "time": 1796741237,
+   "price": 1419.04,
+   "size": 1127.68
+  },
+  {
+   "position": "F2wGzEwdNvugHFXmscTnQMWVRq11mfpgqn78anhPbZJ",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1105.36,
+   "liqPrice": 59.288594,
+   "cardOdds": 0.504759,
+   "tx": "UkE8C64FWPuYXs1BhyC5hGTU1gEjed9VwnSq4a55UCiyiK8GfAvKEN7Y6pzGBTQaPJscaKsNZ9fBAqPzRYrSEs4",
+   "time": 1796741199,
+   "price": 59.29,
+   "size": 1105.36
+  },
+  {
+   "position": "CvDvwZfkWioxJy9GLXMbubvsXA2TW628N3c8TPNdpA5U",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1055.84,
+   "liqPrice": 59.14643,
+   "cardOdds": 0.449477,
+   "tx": "3XPYrZ1XqvBYqzxLZj6rQusq5AQUpA7m1ADb6KycxJGNUi3s4DAbPWodLgqxBPf7Yi787rVyRPN4kmAinXsuJEv4",
+   "time": 1796741232,
+   "price": 59.15,
+   "size": 1055.84
+  },
+  {
+   "position": "7PsquX3MHBYxJgo9BQVDShDdxEUz8xobK57CDGjdVD5B",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1023.16,
+   "liqPrice": 58.316405,
+   "cardOdds": 0.254078,
+   "tx": "xALv1UnvBihAzjaiNcuPbsJVvB8HstAyhQZDQ4nfibrcKdrzWDuSWUqmhCkRpdvmgSqXX9zUHCxyaD8A2ZC3B4p",
+   "time": 1796741248,
+   "price": 58.96,
+   "size": 900.4
   }
  ],
- "resolvedAt": "2026-12-08T14:39:37.128Z",
+ "resolvedAt": "2026-12-08T14:54:14.504Z",
  "partial": true,
- "until": "2026-12-08T14:37:01.000Z",
+ "until": "2026-12-08T14:52:00.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
