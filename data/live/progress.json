@@ -6,11 +6,11 @@
  "horizonHours": 7.88,
  "positions": 5039,
  "expected": 84.67,
- "liquidated": 23,
- "brierCard": 0.004341,
- "brierRaw": 0.005529,
+ "liquidated": 24,
+ "brierCard": 0.004539,
+ "brierRaw": 0.005727,
  "expectedRaw": 92.14,
- "brierConstant": 0.004544,
+ "brierConstant": 0.00474,
  "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
  "buckets": [
   {
@@ -20,7 +20,7 @@
    ],
    "positions": 4381,
    "expected": 3.53,
-   "liquidated": 0
+   "liquidated": 1
   },
   {
    "range": [
@@ -64,10 +64,10 @@
    "leverage": "3-20x (back-tested range)",
    "positions": 4346,
    "expected": 9.22,
-   "liquidated": 0,
-   "brierCard": 0.000098,
+   "liquidated": 1,
+   "brierCard": 0.000328,
    "expectedRaw": 3.15,
-   "brierRaw": 0.000062
+   "brierRaw": 0.000293
   },
   {
    "leverage": "over 20x (never back-tested)",
@@ -79,8 +79,8 @@
    "brierRaw": 0.040211
   }
  ],
- "changedOwnersChecked": 194,
- "apiCalls": 194,
+ "changedOwnersChecked": 220,
+ "apiCalls": 220,
  "liquidations": [
   {
    "position": "GTBnNZ6wcPsaTgX6aohQjgwdy9hxUCZGKDnBTPYCkh6V",
@@ -347,6 +347,18 @@
    "size": 701.92
   },
   {
+   "position": "2WsALti74HPLa5FwJLBc9jY1nGNkRDzRMsTAPLzbAmJF",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 252.05,
+   "liqPrice": 34.707804,
+   "cardOdds": 0.00064,
+   "tx": "4zx6MZb9ZB9TW5Dsqgn8bB1tPK8g7V9EbKvgkQbtVVVrWirVH9u4j8MLNJzxV5Mcxq9FJzb4tnkywxfse7sL5skm",
+   "time": 1797263213,
+   "price": 57.8,
+   "size": 2195.42
+  },
+  {
    "position": "GcoVt9pECzPFyoFEQENK45q6ApwXhkRuSknE8V3A6dUB",
    "asset": "SOL",
    "side": "short",
@@ -359,8 +371,8 @@
    "size": 212.53
   }
  ],
- "resolvedAt": "2026-12-14T15:23:39.044Z",
+ "resolvedAt": "2026-12-14T15:53:43.950Z",
  "partial": true,
- "until": "2026-12-14T15:22:02.000Z",
+ "until": "2026-12-14T15:52:01.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
