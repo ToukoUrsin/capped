@@ -6,11 +6,11 @@
  "horizonHours": 3.87,
  "positions": 4900,
  "expected": 59.96,
- "liquidated": 12,
- "brierCard": 0.002405,
- "brierRaw": 0.003901,
+ "liquidated": 13,
+ "brierCard": 0.002561,
+ "brierRaw": 0.004065,
  "expectedRaw": 61.37,
- "brierConstant": 0.002443,
+ "brierConstant": 0.002646,
  "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
  "buckets": [
   {
@@ -38,7 +38,7 @@
    ],
    "positions": 186,
    "expected": 16.54,
-   "liquidated": 0
+   "liquidated": 1
   },
   {
    "range": [
@@ -73,14 +73,14 @@
    "leverage": "over 20x (never back-tested)",
    "positions": 529,
    "expected": 49.73,
-   "liquidated": 12,
-   "brierCard": 0.021342,
+   "liquidated": 13,
+   "brierCard": 0.022783,
    "expectedRaw": 57.64,
-   "brierRaw": 0.035665
+   "brierRaw": 0.037184
   }
  ],
- "changedOwnersChecked": 255,
- "apiCalls": 255,
+ "changedOwnersChecked": 267,
+ "apiCalls": 267,
  "liquidations": [
   {
    "position": "8aVXw5EfVy1hybhFCDVnVbXxQmtYsnBR8nrVyEkGmzoa",
@@ -191,6 +191,18 @@
    "size": 2062.16
   },
   {
+   "position": "CQX3g371oF9oCNWfY3iT4yeWQvsZtdYTfLdNHb7p2DAu",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1509.39,
+   "liqPrice": 54.752758,
+   "cardOdds": 0.119068,
+   "tx": "3GDFtdth7Q61UvCnCDH7zJUvbc9sSb67ag9y1C4rQ2e6qCERdDsnMtXxNzc7EXm2Gzd86WpGdc5CuhUmgid9yYKJ",
+   "time": 1797366473,
+   "price": 55.91,
+   "size": 1750.83
+  },
+  {
    "position": "C3WTEv8DGnRcG1otDPG7H9YRpAjtFRPaudkmH6N32gGp",
    "asset": "BTC",
    "side": "short",
@@ -227,8 +239,8 @@
    "size": 356.5
   }
  ],
- "resolvedAt": "2026-12-15T20:23:56.776Z",
+ "resolvedAt": "2026-12-15T20:39:03.832Z",
  "partial": true,
- "until": "2026-12-15T20:22:01.000Z",
+ "until": "2026-12-15T20:37:00.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
