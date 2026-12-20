@@ -79,8 +79,8 @@
    "brierRaw": 0.04595
   }
  ],
- "changedOwnersChecked": 143,
- "apiCalls": 143,
+ "changedOwnersChecked": 176,
+ "apiCalls": 176,
  "liquidations": [
   {
    "position": "B2QzRahFbnQbRh4VoxCGiqRuXnrsAmK7vTDyD6vzb4p",
@@ -155,8 +155,8 @@
    "size": 634.06
   }
  ],
- "resolvedAt": "2026-12-20T19:53:20.467Z",
+ "resolvedAt": "2026-12-20T20:23:21.260Z",
  "partial": true,
- "until": "2026-12-20T19:52:01.000Z",
+ "until": "2026-12-20T20:22:00.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
