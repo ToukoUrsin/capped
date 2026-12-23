@@ -6,11 +6,11 @@
  "horizonHours": 3.84,
  "positions": 4839,
  "expected": 77.74,
- "liquidated": 26,
- "brierCard": 0.004475,
- "brierRaw": 0.005922,
+ "liquidated": 30,
+ "brierCard": 0.004926,
+ "brierRaw": 0.006258,
  "expectedRaw": 89.9,
- "brierConstant": 0.005344,
+ "brierConstant": 0.006161,
  "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
  "buckets": [
   {
@@ -47,7 +47,7 @@
    ],
    "positions": 154,
    "expected": 34.53,
-   "liquidated": 4
+   "liquidated": 7
   },
   {
    "range": [
@@ -56,7 +56,7 @@
    ],
    "positions": 47,
    "expected": 21.56,
-   "liquidated": 22
+   "liquidated": 23
   }
  ],
  "byLeverage": [
@@ -73,14 +73,14 @@
    "leverage": "over 20x (never back-tested)",
    "positions": 624,
    "expected": 72.02,
-   "liquidated": 26,
-   "brierCard": 0.034384,
+   "liquidated": 30,
+   "brierCard": 0.037886,
    "expectedRaw": 88.44,
-   "brierRaw": 0.045729
+   "brierRaw": 0.048337
   }
  ],
- "changedOwnersChecked": 291,
- "apiCalls": 291,
+ "changedOwnersChecked": 352,
+ "apiCalls": 352,
  "liquidations": [
   {
    "position": "GcJRc8dHp3nZGpbVPkwxkpsXTMMRkdEy5vi3gT6AQSdz",
@@ -227,6 +227,18 @@
    "size": 4709.17
   },
   {
+   "position": "3CSMU5jdsgiVKgusim9xos5UAwD9uZdvYyRtZurxSouJ",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 4595.85,
+   "liqPrice": 58.418247,
+   "cardOdds": 0.354366,
+   "tx": "yDmnCSqXPW4ZYwtHADSEqjZVQGCxJbju16YvaNtZ8kkmxvQ8UoQSMTj5KzLFg6RLbjupr6udhQXoukbvbrE2EMU",
+   "time": 1798060000,
+   "price": 59.03,
+   "size": 5804.36
+  },
+  {
    "position": "BaDjhhDSbhK67FB5hXFq8cXG7syxXVvNTHfYVx5tryaS",
    "asset": "SOL",
    "side": "short",
@@ -311,6 +323,30 @@
    "size": 1627.8
   },
   {
+   "position": "9tmZ8pfqZGUjGpxXPk4EjwMTR6XGwi375ua1Epy6qgyN",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1445.76,
+   "liqPrice": 57.622582,
+   "cardOdds": 0.166742,
+   "tx": "3su2Xvd4Yo2bX73rEJyKiAAomZs6M7qEXQm7fRiRFhvrkw3bBdAWLcEJzZkCo2q559mQpTZZSfdVscoisrNfnfJJ",
+   "time": 1798060005,
+   "price": 58.96,
+   "size": 2681.81
+  },
+  {
+   "position": "6ePsZkngqrBsw9tAktzEzcGX5nqnT5JXZzYF25APYDea",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 1444.88,
+   "liqPrice": 45918.680616,
+   "cardOdds": 0.196523,
+   "tx": "4hywxhix1LS511yZVwwEjVMjWZjCbtuabayWEAEiZpsNNs8xiqR2wFQQ4yaG6hNaq1tNSXF4fx2zGvf7omu7dRUA",
+   "time": 1798060280,
+   "price": 46872.45,
+   "size": 2680.16
+  },
+  {
    "position": "9B1LsS9HraYbH4QYxaFLUt46DpSU6sHqMXrVLESaG8c3",
    "asset": "SOL",
    "side": "short",
@@ -321,6 +357,18 @@
    "time": 1798050471,
    "price": 59.44,
    "size": 1393.29
+  },
+  {
+   "position": "DuKpZxYsaYsTPSx8mr7xZwC8oL6hwv5Vg9TxjouAmioA",
+   "asset": "SOL",
+   "side": "long",
+   "sizeUsd": 1261.67,
+   "liqPrice": 57.753577,
+   "cardOdds": 0.189974,
+   "tx": "3QErtqPpH4NVUGHsWZzSHEAMapE8KvGhCuNM1kPKgUNhiBXnmZzLos2LYooYxRbd6LZCJ7yT31V2Fe7iST27wf6R",
+   "time": 1798060281,
+   "price": 58.8,
+   "size": 3856.39
   },
   {
    "position": "3QTu2kbMQp5TmorARS3ru2Pj2i1dYTstVu62L6tnvRoL",
@@ -395,8 +443,8 @@
    "size": 294.86
   }
  ],
- "resolvedAt": "2026-12-23T20:54:15.379Z",
+ "resolvedAt": "2026-12-23T21:24:44.184Z",
  "partial": true,
- "until": "2026-12-23T20:52:04.000Z",
+ "until": "2026-12-23T21:22:05.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
