@@ -6,11 +6,11 @@
  "horizonHours": 3.88,
  "positions": 5029,
  "expected": 56.78,
- "liquidated": 0,
- "brierCard": 0.002538,
- "brierRaw": 0.004748,
+ "liquidated": 2,
+ "brierCard": 0.002312,
+ "brierRaw": 0.004374,
  "expectedRaw": 60.39,
- "brierConstant": 0,
+ "brierConstant": 0.000398,
  "constantNote": "the constant baseline uses the day's own liquidation rate (known only afterwards), which favours the baseline",
  "buckets": [
   {
@@ -56,7 +56,7 @@
    ],
    "positions": 28,
    "expected": 12.18,
-   "liquidated": 0
+   "liquidated": 2
   }
  ],
  "byLeverage": [
@@ -73,17 +73,42 @@
    "leverage": "over 20x (never back-tested)",
    "positions": 712,
    "expected": 52.84,
-   "liquidated": 0,
-   "brierCard": 0.017836,
+   "liquidated": 2,
+   "brierCard": 0.016239,
    "expectedRaw": 59.89,
-   "brierRaw": 0.033505
+   "brierRaw": 0.030865
   }
  ],
- "changedOwnersChecked": 31,
- "apiCalls": 31,
- "liquidations": [],
- "resolvedAt": "2026-12-28T18:37:20.951Z",
+ "changedOwnersChecked": 45,
+ "apiCalls": 45,
+ "liquidations": [
+  {
+   "position": "EJg17HyujmeUYRYwTfqbAxjjfzmrhG7wos6Et9csptkj",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 3651.85,
+   "liqPrice": 48448.51161,
+   "cardOdds": 0.755012,
+   "tx": "6xSqkeuLtBH3ch6hJUUrgC8dUcQivWSmKqXTeqdxobvTXMkvnoa3s4Pw988hYPGCpLJaPyT4wKndrwF7QmjRs2Y",
+   "time": 1798483161,
+   "price": 48448.78,
+   "size": 3651.85
+  },
+  {
+   "position": "9emp96gvtLbnA98xASchJTqqXNibNnZ5S8XuorphW6AC",
+   "asset": "BTC",
+   "side": "long",
+   "sizeUsd": 2057.24,
+   "liqPrice": 48459.897226,
+   "cardOdds": 0.813545,
+   "tx": "4usvEYDiv6WHaHWTfz27kzY72sYhBzL9wKVw8pyZFe4eaZD2USszwgq8qthAWZPaYqJdi6WY5HCCoMQMztSk9YNV",
+   "time": 1798483129,
+   "price": 48458.4,
+   "size": 2057.24
+  }
+ ],
+ "resolvedAt": "2026-12-28T18:52:28.680Z",
  "partial": true,
- "until": "2026-12-28T18:37:02.000Z",
+ "until": "2026-12-28T18:52:01.000Z",
  "labels": "Jupiter Perps' own liquidation orders (perps-api.jup.ag /v1/trades, orderType Liquidation), each with its Solana transaction"
 }
